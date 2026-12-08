@@ -1,4 +1,5 @@
 # Product's behavior specs: the spec editors (the SPEC_EDITORS repo variable) are asked to review
 # any PR that changes them. The Feature Spec Lock check separately fails a PR whose spec changes
 # weren't made by a spec editor. Process: e2e-tests/feature-specs/README.md.
-/e2e-tests/feature-specs/features/ @akiva10b @mickeysefaria @mzk-sefaria @Penina-Levy
+# Fork note: upstream Sefaria's spec editors were replaced with this project's owner on the fork.
+/e2e-tests/feature-specs/features/ @tosfos
