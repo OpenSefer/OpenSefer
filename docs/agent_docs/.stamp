@@ -1,4 +1,4 @@
-# Sefaria agent_docs freshness stamp
+# OpenSefer agent_docs freshness stamp (inherited from the Sefaria upstream fork)
 #
 # The commit SHA below is the state of the repo at which the docs in
 # AGENTS.md + agent_docs/ were last audited. To check whether the docs

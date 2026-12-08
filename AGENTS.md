@@ -1,11 +1,16 @@
-# Sefaria-Project — Agent Guide
+# OpenSefer — Agent Guide
 
-> Entry point to agent-oriented documentation for the Sefaria codebase.
+> Entry point to agent-oriented documentation for the OpenSefer codebase.
+> This repository is a fork of Sefaria/Sefaria-Project — see [FORK.md](./FORK.md)
+> for the fork relationship, what OpenSefer changes, and which inherited
+> documentation describes upstream rather than this project.
 > External API docs (for end users): https://developers.sefaria.org/docs/welcome
+> is upstream Sefaria's developer portal; it documents Sefaria's service and
+> API, not OpenSefer's.
 
-## What Sefaria Is
+## What This Codebase Is
 
-Sefaria is a Django + MongoDB + React web application serving a digital library of Jewish texts with translations, commentary, source sheets, topics, and cross-references. The core abstraction is the **Ref** — a canonical citation (e.g. `"Genesis 1:1"`, `"Rashi on Genesis 1:1:1"`) — and nearly every feature is either producing, resolving, or rendering refs.
+OpenSefer is a fork of Sefaria, and the application it inherits is a Django + MongoDB + React web application serving a digital library of Jewish texts with translations, commentary, source sheets, topics, and cross-references. Throughout these docs, "Sefaria" usually names a code identifier — the `sefaria` Python package, the `Sefaria` JavaScript singleton — not the upstream organization. The core abstraction is the **Ref** — a canonical citation (e.g. `"Genesis 1:1"`, `"Rashi on Genesis 1:1:1"`) — and nearly every feature is either producing, resolving, or rendering refs.
 
 ### Stack
 
@@ -95,7 +100,7 @@ Linker disambiguation, LLM calls, search indexing, CRM syncs, and email are all 
 
 ### 9. Mongo-backed tests use recorded fixtures
 
-Markers (`pytest.ini`): `needs_mongo` runs on mongomock seeded from a recorded fixture; `needs_corpus` runs the full library on a real Mongo restored from the public dump (corpus CI job); `needs_linker` runs in the linker job. Unmarked tests run on mongomock seeded with `_base.json` only. Fixtures live in `sefaria/tests/fixtures/mongo/` (`_base.json`, one overlay per `needs_mongo` test, `_manifest.json`, `_shapes.json`); never hand-edit them, and keep the total under 20 MiB. If you change a Mongo query, filter or projection, a model's `required_attrs`/`optional_attrs`/`attr_schemas`, or add, rename, re-parametrize or delete a `needs_mongo` test, run `python scripts/pytest_minimal_dataset/rerecord_fixtures.py [--only <nodeid>]` (needs docker) and commit the diff under `sefaria/tests/fixtures/mongo/`. CI (`check_fixtures.py`, `sefaria/tests/fixture_schema_test.py`, the shape guard in every `needs_mongo` test) fails with this exact command otherwise. Never set `SEFARIA_MOCK_MONGO_INCOMPLETE_OK` or `SEFARIA_FIXTURE_SHAPES=off` in CI. Runbook: Sefaria wiki `runbooks/pytest-fixture-maintenance.md`.
+Markers (`pytest.ini`): `needs_mongo` runs on mongomock seeded from a recorded fixture; `needs_corpus` runs the full library on a real Mongo restored from the public dump (corpus CI job); `needs_linker` runs in the linker job. Unmarked tests run on mongomock seeded with `_base.json` only. Fixtures live in `sefaria/tests/fixtures/mongo/` (`_base.json`, one overlay per `needs_mongo` test, `_manifest.json`, `_shapes.json`); never hand-edit them, and keep the total under 20 MiB. If you change a Mongo query, filter or projection, a model's `required_attrs`/`optional_attrs`/`attr_schemas`, or add, rename, re-parametrize or delete a `needs_mongo` test, run `python scripts/pytest_minimal_dataset/rerecord_fixtures.py [--only <nodeid>]` (needs docker) and commit the diff under `sefaria/tests/fixtures/mongo/`. CI (`check_fixtures.py`, `sefaria/tests/fixture_schema_test.py`, the shape guard in every `needs_mongo` test) fails with this exact command otherwise. Never set `SEFARIA_MOCK_MONGO_INCOMPLETE_OK` or `SEFARIA_FIXTURE_SHAPES=off` in CI. Runbook: upstream Sefaria wiki `runbooks/pytest-fixture-maintenance.md`.
 
 ### 10. Linting & Formatting
 
@@ -107,7 +112,7 @@ with explanatory comments. See [`docs/linting.md`](./docs/linting.md); the one-t
 
 ## External References
 
-- **Public API docs**: https://developers.sefaria.org/docs/welcome
+- **Public API docs (upstream Sefaria's)**: https://developers.sefaria.org/docs/welcome
 - **Codebase**: this repo. Source lives alongside the `agent_docs/` mirror — every doc cites its source file path.
 
 ## When Docs and Code Disagree
