@@ -39,7 +39,7 @@
 #      appends the font stylesheet (a font fetch must never block
 #      first paint; text swaps when the faces arrive) and builds the
 #      mobile menu's display-mode row.
-#   4. a deferred <script> for theme/pdf-link.js just before
+#   4. a deferred <script> for static/otzar/pdf-link.js just before
 #      </head>, beside the loader: it places the "PDF edition" link
 #      on the main page of any book whose printed-edition PDF is in
 #      the on-host store (see pdfs.py). Deferred and failure-silent,
@@ -82,7 +82,7 @@ _LOADER_VERSION = "20261125.24"
 
 # Pre-paint display-mode stamp. The display-mode contract is shared
 # by three implementations and must be kept in step with the other
-# two (overrides/DropdownMenu.jsx and theme/load-otzar-css.js):
+# two (overrides/DropdownMenu.jsx and static/otzar/load-otzar-css.js):
 # localStorage 'otzar-color-mode' ∈ system|light|dark; dark stamps
 # <html data-mode="dark">, light stamps "light", system stamps
 # nothing (the OS colour scheme then applies, live). Dependency-free
@@ -102,7 +102,7 @@ _MODE_SCRIPT = (
 )
 
 # Pre-paint ground. The two hex values are the theme's --ground token
-# (theme/otzar.css: light "Oak & Cream" #FAF4E3, dark "Lamplight"
+# (static/otzar/otzar.css: light "Oak & Cream" #FAF4E3, dark "Lamplight"
 # #201507), keyed exactly as the theme keys them — an explicit
 # [data-mode="dark"] always wins, [data-mode="light"] opts out of the
 # OS-preference rule. Keep in step with otzar.css's token blocks.

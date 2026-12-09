@@ -115,7 +115,7 @@ def otzar_manifest(request, filename=None):
 
 def pdf_editions_index(request):
     """{normalized Sefaria title: {url, pages, bytes}} for the books that have a
-    printed-edition PDF in the store — the map theme/pdf-link.js
+    printed-edition PDF in the store — the map static/otzar/pdf-link.js
     uses to decide whether the book page it is on gets a link."""
     index = {
         otzar_pdfs.normalize_title(e["title"]): {

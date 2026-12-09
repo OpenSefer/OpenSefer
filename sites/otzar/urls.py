@@ -60,7 +60,7 @@ site_urlpatterns = [
     # The books' printed-edition PDFs: served from the on-host store
     # by our own views (see views.pdf_edition and pdfs.py);
     # index.json is the title -> URL map the PDF link on book pages
-    # is placed from (theme/pdf-link.js).
+    # is placed from (static/otzar/pdf-link.js).
     re_path(r"^pdfs/index\.json$", otzar_views.pdf_editions_index),
     re_path(r"^pdfs/(?P<slug>[a-z0-9-]+)\.pdf$", otzar_views.pdf_edition),
     # Static pages, exactly as sites/sefaria/urls.py wires them at the

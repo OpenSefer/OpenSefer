@@ -1,0 +1,4374 @@
+/* OpenSefer theme — "The Proof Sheet" over upstream Sefaria.
+ *
+ * Layer boundary: this file only restyles. The .otzar-* classes below
+ * belong to Otzar's own components and server-rendered pages (see
+ * ../components/). The "Upstream Sefaria" section further down targets
+ * upstream's real markup: every selector there was verified against
+ * upstream source at the pinned commit (see ../LAYOUT-FEASIBILITY.md).
+ * Two deployment-level assumptions remain and are marked ASSUMPTION
+ * where they bite: this stylesheet must load after upstream's s2.css,
+ * and nothing here was checked against a running instance.
+ *
+ * Token values are the locked palettes, taken verbatim from the design
+ * mockups: light "Oak & Cream", dark "Lamplight".
+ * Fonts: Frank Ruhl Libre (display / Hebrew), EB Garamond (reading).
+ * See fonts.md for loading.
+ */
+
+/* ---------- Tokens: Oak & Cream (light, default) ---------- */
+:root,
+[data-mode="light"] {
+  --ground: #FAF4E3;
+  --page: #FFFBF0;
+  --panel: #F1E7CB;
+  --frame: #C9A876;
+  --deepoak: #A8834F;
+  --oakbright: #A8834F;
+  --ink: #33261A;
+  --secondary: #7A6748;
+  --cherry: #8C3B2E;
+  --rule: #D8C9A6;
+}
+
+/* ---------- Tokens: Lamplight (dark, explicit) ---------- */
+[data-mode="dark"] {
+  --ground: #201507;
+  --page: #2C1E10;
+  --panel: #3A2A18;
+  --frame: #43301A;
+  --oakbright: #D3B078;
+  --ink: #F3E9CF;
+  --secondary: #C9B18C;
+  --cherry: #D08368;
+  --rule: #57432A;
+}
+
+/* ---------- Tokens: Lamplight (dark, OS preference) ----------
+ * Applies only when no explicit light choice has been stamped on the
+ * root element; an explicit [data-mode="dark"] above always wins, and
+ * [data-mode="light"] opts out. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    --ground: #201507;
+    --page: #2C1E10;
+    --panel: #3A2A18;
+    --frame: #43301A;
+    --oakbright: #D3B078;
+    --ink: #F3E9CF;
+    --secondary: #C9B18C;
+    --cherry: #D08368;
+    --rule: #57432A;
+  }
+}
+
+/* ---------- Ground ----------
+ * Verified at the pin: upstream <body> is the page ground
+ * (static/css/s2.css sets its background), and .readerPanel /
+ * .readerContent / .textColumn all inherit backgrounds down to it, so
+ * this one rule repaints the ground everywhere. */
+body {
+  background: var(--ground);
+}
+
+/* ---------- The sheet ---------- */
+.otzar-sheet {
+  background: var(--frame);
+  padding: 14px;
+  border-radius: 2px;
+  font-family: "Frank Ruhl Libre", serif;
+}
+.otzar-sheet-page {
+  background: var(--page);
+  color: var(--ink);
+  padding: 0 0 26px;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .45);
+}
+
+/* ---------- Masthead ---------- */
+.otzar-masthead {
+  padding: 18px 30px 12px;
+  border-bottom: 2px solid var(--ink);
+  text-align: center;
+}
+.otzar-masthead .t {
+  font-family: "EB Garamond", serif;
+  letter-spacing: .42em;
+  font-size: 15px;
+  text-transform: uppercase;
+}
+.otzar-masthead .s {
+  font-size: 12.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--secondary);
+  margin-top: 5px;
+}
+.otzar-masthead .s b {
+  color: var(--cherry);
+  font-weight: 600;
+}
+
+/* ---------- Reader columns: segment rail | Hebrew | English | margin ---------- */
+.otzar-cols {
+  display: grid;
+  grid-template-columns: 64px 1fr 1fr 150px;
+  gap: 18px;
+  padding: 20px 30px 0;
+}
+.otzar-segnum {
+  font-size: 12.5px;
+  color: var(--secondary);
+  line-height: 2.15;
+  font-family: "EB Garamond", serif;
+}
+.otzar-he {
+  font-family: "Frank Ruhl Libre", serif;
+  direction: rtl;
+  font-size: 16.5px;
+  line-height: 1.75;
+  text-align: justify;
+}
+.otzar-en {
+  font-family: "EB Garamond", serif;
+  font-size: 16.5px;
+  line-height: 1.62;
+  text-align: justify;
+}
+.otzar-en p,
+.otzar-he p {
+  margin: 0 0 16px;
+}
+/* A proposed replacement is shown struck through in proof ink. */
+.otzar-en .del {
+  text-decoration: line-through;
+  text-decoration-color: var(--cherry);
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- Margin: proof marks ----------
+ * Cherry is proof ink only — it never signals status by itself.
+ * Status is carried by the mark glyph and the italic state line. */
+.otzar-margin {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--cherry);
+  font-family: "EB Garamond", serif;
+}
+.otzar-margin .mark {
+  font-size: 19px;
+}
+.otzar-margin h5 {
+  font-size: 11.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 5px;
+}
+.otzar-margin .ink {
+  color: var(--secondary);
+}
+.otzar-margin .st {
+  font-style: italic;
+  color: var(--ink);
+}
+
+/* ---------- Library catalogue: rows, not cards ---------- */
+.otzar-catalogue {
+  padding: 20px 30px 0;
+  font-family: "EB Garamond", serif;
+}
+.otzar-catalogue .row {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: baseline;
+}
+.otzar-catalogue .row .no {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.otzar-catalogue .row .nm {
+  font-size: 19px;
+}
+.otzar-catalogue .row .nm .he {
+  font-family: "Frank Ruhl Libre", serif;
+  direction: rtl;
+  font-size: 19px;
+  margin-inline-start: 10px;
+}
+.otzar-catalogue .row .ct {
+  font-size: 14px;
+  color: var(--secondary);
+}
+
+/* ==================================================================
+ * Upstream Sefaria — verified selectors at pin a2179543
+ * (evidence: ../LAYOUT-FEASIBILITY.md). These rules restyle upstream's
+ * own reader and library markup; the .otzar-* rules above are for
+ * Otzar's own components only.
+ * ASSUMPTION (deploy-level): this file loads after static/css/s2.css.
+ * Several overrides below tie upstream on specificity and win only by
+ * source order.
+ * ================================================================== */
+
+/* ---------- Fonts: upstream's own theme variables ----------
+ * library-theme.css defines these stacks scoped to
+ * [data-active-module="library"] on <body>; .readerPanel.serif resolves
+ * --english-font / --hebrew-font to them (s2.css). Redefining the two
+ * stacks is the whole font change. Reader text size is left to
+ * upstream's user font-size setting. */
+[data-active-module="library"] {
+  --english-serif-font-family: "EB Garamond", Georgia, "Times New Roman", serif;
+  --hebrew-serif-font-family: "Frank Ruhl Libre", "EB Garamond", serif;
+}
+
+/* ---------- The sheet: oak frame + page ----------
+ * .textColumn is the reader's scrolling column (box-sizing: border-box
+ * upstream); painting it as the frame and each .textRange.basetext as
+ * the page gives the framed sheet. Upstream caps the text measure at
+ * 760px; the Proof Sheet needs room for facing columns, so it widens.
+ * Seams: a long column holds several section ranges, so the sheet
+ * repeats per section — accepted (see LAYOUT-FEASIBILITY.md row 3).
+ * ASSUMPTION: this also frames other .textColumn usages (reference /
+ * dictionary panels), not only the main reader. */
+.textColumn {
+  background: var(--frame);
+  padding: 14px;
+}
+.textRange.basetext {
+  background: var(--page);
+  color: var(--ink);
+  max-width: 1060px;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .45);
+}
+/* Rail insets: upstream hangs each segment number 46-48px outside its
+ * segment (invisible on Sefaria, whose sheet has no visible edge) but
+ * gives the sheet only 30px of padding, so on our framed sheet the
+ * number boxes straddled the sheet's left edge (measured: box from
+ * -16px to +14px relative to the sheet edge at desktop widths).
+ * Reserve the rail INSIDE the sheet instead: equal 72px insets hold
+ * the whole 30px number box clear of the border (>=24px) and of the
+ * text (>=16px), and keep the text column centred. Below 731px the
+ * panel is narrowColumn, where upstream's own extra 26px .text inset
+ * already lands the numbers inside (measured +10px at 390px). */
+@media (min-width: 731px) {
+  .readerPanel .textRange.basetext {
+    padding: 0 72px;
+  }
+}
+
+/* ---------- Masthead: upstream's reader controls bar ----------
+ * header.readerControls already centres its title; .readerControlsTitle
+ * h1 carries "<book> <section>" and .readerTextVersion the version line.
+ * The flanking .leftButtons / .rightButtons stay: they are working
+ * controls (menu, save, display settings), not decoration. */
+header.readerControls {
+  background: var(--page);
+  box-shadow: none;
+  border-bottom: 2px solid var(--ink);
+}
+.readerControlsTitle h1 {
+  font-family: "EB Garamond", serif;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: 18px;
+  color: var(--ink);
+}
+.readerTextVersion,
+.readerTextVersion .en {
+  color: var(--secondary);
+}
+/* The per-category colour bar above the controls is Sefaria's, not ours. */
+.readerControlsOuter .categoryColorLine {
+  display: none;
+}
+/* Book-opening masthead anchors. */
+.bookMetaDataBox .title {
+  font-family: "Frank Ruhl Libre", serif;
+  color: var(--ink);
+  letter-spacing: .06em;
+}
+/* Upstream already rules section titles with a 4px bottom border;
+ * restyle it as the proof sheet's cherry double rule. */
+.textRange.basetext .title .titleBox {
+  border-bottom: 4px double var(--cherry);
+  color: var(--ink);
+}
+
+/* ---------- Segment rail + margin ----------
+ * Upstream renders .segmentNumber per segment and aligns each to its
+ * segment's top in JS (TextRange.placeSegmentNumbers). We only restyle
+ * and move the rail to the left margin; upstream's stacked-bilingual
+ * default puts it on the right. The .singlePanel variant matches an
+ * upstream rule of equal specificity and wins by load order. */
+.readerPanel .segment .segmentNumber {
+  color: var(--secondary);
+  font-family: "EB Garamond", serif;
+}
+.readerPanel.bilingual .segment .segmentNumber {
+  right: auto;
+  left: -46px;
+}
+.singlePanel .readerPanel.bilingual .segment .segmentNumber {
+  right: auto;
+  left: -46px;
+}
+/* .linkCount counts Sefaria connections — meaningless for Otzar books.
+ * !important is required: placeSegmentNumbers() calls jQuery .show(),
+ * which sets an inline display that would otherwise win. */
+.segment .linkCount {
+  display: none !important;
+}
+/* Blank margin column: REMOVED 2026-11-11. This block used to add
+ * padding-right: 190px at >=1100px, reserving an empty strip inside
+ * the sheet for the Proof Sheet's (deferred, v2) margin content. In
+ * v1 nothing renders there, and the one-sided reservation pushed the
+ * text column 80px off-centre (measured insets 30px left / 220px
+ * right). Nothing upstream uses that space — it was ours alone — so
+ * removal is safe; if the margin feature lands in v2 it should come
+ * back symmetrically with the rail insets above, not one-sided. */
+
+/* ---------- Facing columns: REMOVED 2026-11-11 ----------
+ * This section previously floated the Hebrew/English spans 50%/50%
+ * inside upstream's stacked layout. Removed at the user's direction
+ * (customize as little as possible): upstream's own biLayout setting
+ * governs the columns now — stacked by default, side by side when the
+ * reader picks a side-by-side layout in the display menu. */
+
+/* ---------- Library: catalogue rows, not blocks ----------
+ * Upstream groups books/categories in .gridBoxRow flex rows of
+ * .navBlock blocks (Misc.jsx NBox). Linearise to full-width rows; the
+ * "No." column has no DOM source, so CSS counters fake it. */
+.readerNavMenu .gridBoxRow {
+  display: block;
+}
+.readerNavMenu .gridBoxItem {
+  width: auto;
+}
+.readerNavMenu {
+  counter-reset: otzar-catalogue;
+}
+.readerNavMenu .navBlock {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  border-top: none;
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 0 12px;
+}
+.readerNavMenu .navBlock::before {
+  counter-increment: otzar-catalogue;
+  content: "No. " counter(otzar-catalogue);
+  grid-row: 1 / span 2;
+  font-family: "EB Garamond", serif;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.readerNavMenu .navBlock .navBlockDescription {
+  grid-column: 2;
+}
+.readerNavMenu .navBlockTitle {
+  font-family: "Frank Ruhl Libre", serif;
+  color: var(--ink);
+  font-size: 19px;
+}
+.readerNavMenu .navBlockDescription {
+  color: var(--secondary);
+  font-family: "EB Garamond", serif;
+}
+/* Root-page category blocks carry their category colour as an inline
+ * border-color style (TextsPage.jsx); !important beats the inline
+ * style. Library colour lines get the same treatment as the reader's. */
+.readerNavCategories .navBlock.withColorLine {
+  border-top-color: var(--rule) !important;
+}
+/* The Tanach category's name is not one of upstream's palette keys,
+ * so its catalogue rows would fall back to the palette's hash colour;
+ * keep the tanakh-teal accent the rows carried under the category's
+ * former upstream spelling. Only the bottom border has width in the
+ * catalogue layout, so only it needs the override. */
+.navBlock.withColorLine:has(> a[data-cat="Tanach"]) {
+  border-bottom-color: var(--tanakh-teal) !important;
+}
+/* The Chassidus category's name is likewise not one of upstream's
+ * palette keys, so its catalogue rows would fall back to the palette's
+ * hash colour; keep the chasidut-green accent the rows carried under
+ * the category's former spelling. Only the bottom border has width in
+ * the catalogue layout, so only it needs the override. */
+.navBlock.withColorLine:has(> a[data-cat="Chassidus"]) {
+  border-bottom-color: var(--chasidut-green) !important;
+}
+.readerNavMenu .categoryColorLine {
+  display: none;
+}
+
+/* ---------- Header logo: the tablet slot ----------
+ * Upstream header.css renders .home three ways (pin, header.css
+ * lines 41–95): desktop (>=1087px) and mobile (<=842px) use a CSS
+ * background — library-logo-english.svg / -hebrew.svg in a 154x25 /
+ * 141x25 box — and those files are shadowed by this layer's own
+ * lockup (see ../LOGOS.md), so no rule is needed here. The tablet
+ * slot (843–1086px) is different: a 19x25 MASK of upstream's samech
+ * glyph (samech-logo.svg) tinted with --theme-primary. A mask cannot
+ * be shadowed into our tree mark, so unmask it and show our mark
+ * badge (the adopted logo's icon, served from our own static dir).
+ * Equal specificity to upstream's rule; wins by load order. */
+@media (min-width: 843px) and (max-width: 1086px) {
+  .home {
+    -webkit-mask: none;
+    mask: none;
+    background: url("/static/otzar/logos/otzar-mark.png") no-repeat center/contain;
+    background-color: transparent;
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* ---------- Header toolbar (nav text links): hidden ----------
+ * The user's direction (2026-11-11): hide the header's nav link
+ * strip — the element is Header.jsx's .textLinks div inside
+ * nav.headerNavSection (Texts / Topics, plus the header Donate
+ * link), i.e. exactly `nav > .textLinks`. There is NO upstream
+ * switch: Header.jsx renders it unconditionally (line 353 — unlike
+ * the logo beside it, which is gated on TORAH_SPECIFIC) and no
+ * SITE_SETTINGS key at the pin touches it (checked across
+ * sefaria/generic/s4d/otzar settings). The selector matches this
+ * one element at every width; the mobile hamburger menu is a
+ * different component (.mobileNavMenu, Header.jsx's MobileNavMenu)
+ * and keeps working — on mobile the element is not rendered at all,
+ * so this rule bites on desktop only. Side effect, intended: the
+ * header's Donate link goes with it (the sidebar donate modules are
+ * separate surfaces and are not touched by this rule).
+ * !important is required: header.css sets display:flex on
+ * .headerInner descendants through a long :not() chain whose
+ * specificity beats any plain class selector we can write. */
+nav > .textLinks {
+  display: none !important;
+}
+
+/* ---------- Small screens: single column, rail hidden ---------- */
+@media (max-width: 760px) {
+  .otzar-cols {
+    grid-template-columns: 1fr;
+  }
+  .otzar-segnum {
+    display: none;
+  }
+}
+
+/* ==================================================================
+ * ROOT-VARIABLE SWEEP (2026-11-11) — upstream's own palette, nudged.
+ *
+ * Upstream defines its colour system as CSS custom properties on
+ * :root (static/css/color-palette.css at the pin). This section
+ * overrides EVERY one of them — not with the locked palette, but
+ * with a nudge of upstream's own value, so upstream's designed
+ * colour pairs and family spacings survive (see DESIGN-ROUND.md).
+ *
+ * THE TRANSFORM — one mechanical rule, stated so a future pin
+ * upgrade can re-run it verbatim:
+ *   Work in HSL. The warm axis is hue 30 — between the locked
+ *   palettes' cherry (~8 deg) and oak (~36 deg).
+ *   - Chromatic colours: the hue travels toward the axis along the
+ *     warm arc — hues up to 200 move down through green/yellow,
+ *     hues above 200 move up through purple/magenta (the shortest
+ *     arc would throw saturated blues to cyan, the cold direction)
+ *     — by HALF the distance, the credited distance capped at 60
+ *     degrees, so no hue moves more than 30. Saturation and
+ *     lightness are NOT touched: text/background pairs keep their
+ *     contrast relationships exactly.
+ *   - Near-achromatic colours (saturation < 0.12 — upstream's
+ *     greys): there is no hue to rotate, so the axis hue is
+ *     imparted at s = 0.12 with lightness kept — neutral greys
+ *     become warm greys of the same depth.
+ *   - Pure black / white (lightness endpoints): unchanged; hue
+ *     has no effect there.
+ *   - Aliases (a value that is itself a var() reference) are NOT
+ *     redefined: they inherit their target's nudge.
+ *
+ * INVENTORY (37 shipped CSS files scanned at the pin): 74 :root
+ * variables — 48 colours (mapping table below), 3 aliases, and 23
+ * non-colour variables (font stacks, type sizes, breakpoints,
+ * --header-height, z-indexes) which are listed in the table and
+ * left untouched. Consumer counts in the table are var()
+ * references across upstream's shipped CSS plus its JS (marked
+ * +JS): the category colours are consumed FROM JS —
+ * static/js/sefaria/palette.js maps category names to these
+ * variables — so the nudge reaches category colour everywhere,
+ * and the family keeps its spacing for the categories still to
+ * come. One colour, --grammar-green, has no consumer anywhere;
+ * it is nudged anyway so the table stays complete. Not on :root
+ * and therefore not in the table: the --theme-* set scoped to
+ * [data-active-module="library"] in
+ * static/css/themes/library-theme.css — its --theme-primary is
+ * var(--sefaria-blue) and inherits the nudge below.
+ *
+ * FULL-STRENGTH EXCEPTIONS — the ONLY places locked palette values
+ * land directly, each through this theme's own scheme-keyed
+ * tokens (--ground / --page / --cherry):
+ *   1. Page ground       — body background ("Ground" section above).
+ *   2. The sheet + frame — .textColumn / .textRange.basetext (above).
+ *   3. The header bar    — .headerInner (below; upstream: white).
+ *   4. Link cherry       — --inline-link-blue (below): upstream's
+ *      own variable for inline text links takes the locked cherry.
+ * Everything else in this section is a nudge, never a palette value.
+ *
+ * MAPPING TABLE — variable: upstream -> ours, with the move noted.
+ * --apocrypha-pink             #C6A7B4   -> #C6A8A7    hue 335 -> 2 (half the capped distance to the 30 axis) [css uses: 1 +JS]
+ * --background-grey            #FAFAFA   -> #FBFAF9    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 3]
+ * --beit-midrash-grey          #333333   -> #39332D    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 3]
+ * --black                      #000000   -> #000000    endpoint (black/white): hue has no effect, unchanged [css uses: 4]
+ * --bp-desktop-min             1087px                    NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --bp-tablet-min              843px                     NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --chasidut-green             #97B386   -> #ADB386    hue 97 -> 67 (half the capped distance to the 30 axis) [css uses: 4 +JS]
+ * --chatbot-purple             var(--sefaria-purple)     alias — inherits the nudge of its target; not redefined [css uses: 3]
+ * --chatbot-purple-hover       #653259   -> #65323F    hue 314 -> 344 (half the capped distance to the 30 axis) [css uses: 2]
+ * --commentary-blue            #4B71B7   -> #5B4BB7    hue 219 -> 249 (half the capped distance to the 30 axis) [css uses: 11 +JS]
+ * --dark-grey                  #666666   -> #72665A    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 249]
+ * --darker-grey                #575757   -> #61574D    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 7]
+ * --darkest-grey               #333333   -> #39332D    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 7]
+ * --devportal-purple           var(--sefaria-purple)     alias — inherits the nudge of its target; not redefined [css uses: 1 +JS]
+ * --english-sans-serif-font-family 'Roboto', 'Helvetica ...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 95]
+ * --english-secondary-font-family 'Miriam Libre', var(-...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 1]
+ * --english-serif-font-family  'Cardo',  'Meltho',  ...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 18]
+ * --essay-links-green          #3B5849   -> #3B583B    hue 149 -> 119 (half the capped distance to the 30 axis) [css uses: 1 +JS]
+ * --focus-blue                 #1976D2   -> #1919D2    hue 210 -> 240 (half the capped distance to the 30 axis) [css uses: 6]
+ * --grammar-green              #B2B272   -> #B2A272    hue 60 -> 45 (half the capped distance to the 30 axis); NO consumer found in shipped CSS or JS — nudged anyway (harmless, keeps the table complete) [css uses: 0]
+ * --halakhah-red               #802F3E   -> #803C2F    hue 349 -> 9 (half the capped distance to the 30 axis) [css uses: 6 +JS]
+ * --header-height              60px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 1]
+ * --hebrew-sans-serif-font-family 'Heebo', 'Roboto', sa...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 79]
+ * --hebrew-secondary-font-family 'Miriam Libre', var(-...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 1]
+ * --hebrew-serif-font-family   'Cardo',  'Noto Color...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 17]
+ * --highlight-blue             #DDEEFF   -> #DDDDFF    hue 210 -> 240 (half the capped distance to the 30 axis) [css uses: 1]
+ * --highlight-blue-light       #F0F7FF   -> #F0F0FF    hue 212 -> 242 (half the capped distance to the 30 axis) [css uses: 4]
+ * --highlight-green-light      #F1FCF5   -> #F2FCF1    hue 142 -> 112 (half the capped distance to the 30 axis) [css uses: 1]
+ * --inline-link-blue           #4871BF   -> #5B48BF    hue 219 -> 249 (half the capped distance to the 30 axis) [css uses: 3]
+ * --kabbalah-purple            #594176   -> #734176    hue 267 -> 297 (half the capped distance to the 30 axis) [css uses: 2 +JS]
+ * --lc-launcher-bottom-offset  0px !important            NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --light-blue-border          #B8D3F0   -> #B9B8F0    hue 211 -> 241 (half the capped distance to the 30 axis) [css uses: 3]
+ * --light-grey                 #CCCCCC   -> #D2CCC6    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 55]
+ * --lighter-grey               #EDEDEC   -> #EFECEA    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 47]
+ * --lighter-grey-hover         #DFDFDF   -> #E3DFDB    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 1]
+ * --lightest-grey              #FBFBFA   -> #FBFAFA    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 19]
+ * --liturgy-rose               #AB4E66   -> #AB594E    hue 345 -> 7 (half the capped distance to the 30 axis) [css uses: 2 +JS]
+ * --medium-grey                #6F6F6F   -> #7C6F62    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 154]
+ * --medium-grey-legacy         #999999   -> #A5998D    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 18]
+ * --midrash-green              #5D956F   -> #67955D    hue 139 -> 109 (half the capped distance to the 30 axis) [css uses: 5 +JS]
+ * --miscelaneous-green         #3B5849   -> #3B583B    hue 149 -> 119 (half the capped distance to the 30 axis) [css uses: 1 +JS]
+ * --mishnah-blue               #5A99B7   -> #5AB7A6    hue 199 -> 169 (half the capped distance to the 30 axis) [css uses: 5 +JS]
+ * --modern-works-blue          #B8D4D3   -> #B8D4C5    hue 178 -> 148 (half the capped distance to the 30 axis) [css uses: 1 +JS]
+ * --mussar-purple              var(--sefaria-purple)     alias — inherits the nudge of its target; not redefined [css uses: 3 +JS]
+ * --near-black                 #121212   -> #141210    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 11]
+ * --philosophy-purple          #7F85A9   -> #8E7FA9    hue 231 -> 261 (half the capped distance to the 30 axis) [css uses: 4 +JS]
+ * --reference-orange           #D4896C   -> #D4946C    hue 17 -> 23 (half the capped distance to the 30 axis) [css uses: 1 +JS]
+ * --responsa-red               #CB6158   -> #CB7958    hue 5 -> 17 (half the capped distance to the 30 axis) [css uses: 4 +JS]
+ * --sans-serif-body-font-size  16px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 18]
+ * --sans-serif-h1-font-size    40px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --sans-serif-h2-font-size    30px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 2]
+ * --sans-serif-h3-font-size    22px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 6]
+ * --sans-serif-small-font-size 14px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 6]
+ * --secondary-text-grey        #707070   -> #7D7063    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 5]
+ * --sefaria-blue               #18345D   -> #1E185D    hue 216 -> 246 (half the capped distance to the 30 axis) [css uses: 53 +JS]
+ * --sefaria-purple             #7C416F   -> #7C4152    hue 313 -> 343 (half the capped distance to the 30 axis) [css uses: 3]
+ * --select-blue                #0056B3   -> #0300B3    hue 211 -> 241 (half the capped distance to the 30 axis) [css uses: 3]
+ * --select-green               #00827F   -> #00823E    hue 179 -> 149 (half the capped distance to the 30 axis) [css uses: 1]
+ * --selected-option            #000000   -> #000000    endpoint (black/white): hue has no effect, unchanged [css uses: 4]
+ * --serif-body-font-size       18px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 4]
+ * --serif-h1-font-size         48px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --serif-h2-font-size         30px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --serif-h3-font-size         24px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 4]
+ * --serif-small-font-size      14px                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 0]
+ * --sheets-green               #518159   -> #618151    hue 130 -> 100 (half the capped distance to the 30 axis) [css uses: 11 +JS]
+ * --skeleton-grey              #E6E6E6   -> #E9E6E3    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 4]
+ * --skeleton-grey-shimmer      #EFEFEF   -> #F1EFED    near-achromatic: axis hue imparted at s=0.12, lightness kept [css uses: 1]
+ * --taanitic-green             #00827F   -> #00823E    hue 179 -> 149 (half the capped distance to the 30 axis) [css uses: 4 +JS]
+ * --talmud-gold                #CCB479   -> #CCAB79    hue 43 -> 36 (half the capped distance to the 30 axis) [css uses: 5 +JS]
+ * --tanakh-teal                #004E5F   -> #005F41    hue 191 -> 161 (half the capped distance to the 30 axis) [css uses: 4 +JS]
+ * --white                      #FFFFFF   -> #FFFFFF    endpoint (black/white): hue has no effect, unchanged [css uses: 8]
+ * --z-header                   1001                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 1]
+ * --z-header-menu-open         calc(var(--z-overlay)...  NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 1]
+ * --z-overlay                  9999                      NON-COLOUR (type/size/z-index) — inventoried, left untouched [css uses: 3]
+ * ================================================================== */
+
+:root {
+  --apocrypha-pink: #C6A8A7;
+  --background-grey: #FBFAF9;
+  --beit-midrash-grey: #39332D;
+  --black: #000000;
+  --chasidut-green: #ADB386;
+  --chatbot-purple-hover: #65323F;
+  --commentary-blue: #5B4BB7;
+  --dark-grey: #72665A;
+  --darker-grey: #61574D;
+  --darkest-grey: #39332D;
+  --essay-links-green: #3B583B;
+  --focus-blue: #1919D2;
+  --grammar-green: #B2A272;
+  --halakhah-red: #803C2F;
+  --highlight-blue: #DDDDFF;
+  --highlight-blue-light: #F0F0FF;
+  --highlight-green-light: #F2FCF1;
+  --kabbalah-purple: #734176;
+  --light-blue-border: #B9B8F0;
+  --light-grey: #D2CCC6;
+  --lighter-grey: #EFECEA;
+  --lighter-grey-hover: #E3DFDB;
+  --lightest-grey: #FBFAFA;
+  --liturgy-rose: #AB594E;
+  --medium-grey: #7C6F62;
+  --medium-grey-legacy: #A5998D;
+  --midrash-green: #67955D;
+  --miscelaneous-green: #3B583B;
+  --mishnah-blue: #5AB7A6;
+  --modern-works-blue: #B8D4C5;
+  --near-black: #141210;
+  --philosophy-purple: #8E7FA9;
+  --reference-orange: #D4946C;
+  --responsa-red: #CB7958;
+  --secondary-text-grey: #7D7063;
+  --sefaria-blue: #1E185D;
+  --sefaria-purple: #7C4152;
+  --select-blue: #0300B3;
+  --select-green: #00823E;
+  --selected-option: #000000;
+  --sheets-green: #618151;
+  --skeleton-grey: #E9E6E3;
+  --skeleton-grey-shimmer: #F1EFED;
+  --taanitic-green: #00823E;
+  --talmud-gold: #CCAB79;
+  --tanakh-teal: #005F41;
+  --white: #FFFFFF;
+  /* Full-strength exception 4 (link cherry): upstream's inline-link
+   * variable takes the locked cherry instead of its nudge above. */
+  --inline-link-blue: var(--cherry);
+}
+
+/* Full-strength exception 3: the header bar takes the locked page
+ * surface (upstream header.css paints .headerInner white). */
+.headerInner {
+  background: var(--page);
+}
+
+/* ---------- Segment bands: the white-band fix ----------
+ * Upstream s2.css paints the reader's focused and highlighted
+ * segments with hardcoded near-white blues that no variable
+ * controls (.basetext .segment:active / :focus -> #f5faff,
+ * s2.css ~7195; .basetext .segment.highlight and its sheet/editor
+ * siblings -> #F0F7FF, s2.css ~7213). Under the Lamplight tokens
+ * the segment text is cream on that near-white — unreadable (the
+ * user's screenshot, 2026-11-11; LIVE-VERIFICATION.md Addendum 5).
+ * Upstream re-pairs the band only under its own .dark panel class,
+ * which never activates on this site. These overrides are keyed
+ * exactly the way this theme's tokens are keyed — the plain rules
+ * are the light scheme, then [data-mode="dark"], then the
+ * prefers-color-scheme block gated on :root:not([data-mode=
+ * "light"]) — never on .dark selectors, and the keying mechanism
+ * itself is unchanged.
+ * Band colours are warm shades of the locked palettes (light: a
+ * tint between page and panel; dark: a tone between panel and
+ * frame), verified numerically before shipping — WCAG contrast of
+ * the segment text on the band (segment text computes to --ink;
+ * the English spans compute to --secondary, the weaker pair):
+ *   light :focus    #FAF1DC — ink 13.04:1, secondary 4.84:1
+ *   light highlight #F8EDD4 — ink 12.60:1, secondary 4.68:1
+ *   dark  :focus    #463218 — ink 10.04:1, secondary 5.87:1
+ *   dark  highlight #513B1D — ink  8.71:1, secondary 5.09:1
+ * (Measured before the fix, dark scheme, upstream bands #f5faff /
+ * #F0F7FF: ink text 1.15:1, secondary 1.97:1 — the unreadable
+ * bands of the user's screenshot.) */
+.basetext .segment:active,
+.basetext .segment:focus {
+  background-color: #FAF1DC;
+}
+.basetext .segment.highlight,
+.editTextInfo .textPreviewSegment.highlight,
+.editorContent .sheetItem.highlight,
+.editorContent .sheetItem.highlight .SheetSource .en,
+.editorContent .sheetItem.highlight .SheetSource::after {
+  background-color: #F8EDD4;
+}
+[data-mode="dark"] .basetext .segment:active,
+[data-mode="dark"] .basetext .segment:focus {
+  background-color: #463218;
+}
+[data-mode="dark"] .basetext .segment.highlight,
+[data-mode="dark"] .editTextInfo .textPreviewSegment.highlight,
+[data-mode="dark"] .editorContent .sheetItem.highlight,
+[data-mode="dark"] .editorContent .sheetItem.highlight .SheetSource .en,
+[data-mode="dark"] .editorContent .sheetItem.highlight .SheetSource::after {
+  background-color: #513B1D;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .basetext .segment:active,
+  :root:not([data-mode="light"]) .basetext .segment:focus {
+    background-color: #463218;
+  }
+  :root:not([data-mode="light"]) .basetext .segment.highlight,
+  :root:not([data-mode="light"]) .editTextInfo .textPreviewSegment.highlight,
+  :root:not([data-mode="light"]) .editorContent .sheetItem.highlight,
+  :root:not([data-mode="light"]) .editorContent .sheetItem.highlight .SheetSource .en,
+  :root:not([data-mode="light"]) .editorContent .sheetItem.highlight .SheetSource::after {
+    background-color: #513B1D;
+  }
+}
+
+/* ================================================================
+   Static surfaces: the library home and its siblings (/texts,
+   /topics, /calendars) — added 2026-11-11, theme 20261111.4.
+
+   Diagnosis (computed styles, local + public, both schemes — see
+   LIVE-VERIFICATION.md, the texts-colors addendum): the reader is
+   Lamplight under a dark scheme, but the static pages were not.
+   Upstream paints their two big surfaces with values no variable
+   reaches: .readerPanel.light { background-color: white } (s2.css;
+   the panel's mode class is always "light" at the pin — nothing
+   sets the colour-mode cookie) and .navSidebar
+   { background-color: #FBFBFA; border-top: 80px solid #FBFBFA;
+   border-bottom: 120px solid #FBFBFA } — a literal, fat borders
+   included (upstream's way of extending the sidebar's ground past
+   its box). The :root sweep cannot help: it nudges variables and
+   these are literals, and it preserves lightness by design, so it
+   was never going to flip a surface. The panel and sidebar
+   therefore stayed near-white in BOTH schemes while this theme's
+   token-driven text flipped with the scheme: under Lamplight the
+   category titles (--ink #F3E9CF) sat on white at 1.21:1, the
+   descriptions and the CSS-counter "No." labels (--secondary
+   #C9B18C) at 2.07:1, and the library message (inherited black)
+   sat on the dark body ground at 1.17:1. In the light scheme the
+   same white panel simply read as a white page, not Oak & Cream.
+
+   The repair paints the surfaces with the theme's own tokens —
+   one rule per surface and NO scheme blocks: the tokens are
+   already scheme-keyed, exactly like body / .headerInner above.
+   The scope is .readerNavMenu: on the static pages it is the
+   layout root and its box is exactly the panel's box, and it
+   does not occur in the reader's DOM — the reader's panel keeps
+   its white (it sits behind the framed sheet, and its Resources
+   view carries upstream's dark text; painting .readerPanel
+   itself would change that panel too, which is not this fix's
+   business). /topics and /calendars root in the same component,
+   shared the defect, and take the same treatment by the same
+   rules.
+
+   Text repairs inside the scope, all token colours:
+   - Headings: upstream .readerNavMenu h1 / h2.styledH1 and
+     .navSidebarModule paint with var(--dark-grey), whose nudged
+     value (#72665A) measures 2.47:1 on the dark panel and 3.21:1
+     on the dark ground. --ink restores 11.39:1 on the dark panel
+     / 14.82:1 on the dark ground (light: 11.89:1 / 13.34:1).
+   - The library message (LIBRARY_MESSAGE, 18px, inherits black
+     upstream) takes --secondary: 4.95:1 light / 8.66:1 dark on
+     the ground.
+   - Sidebar links take the theme's link colour, --cherry:
+     6.13:1 light / 4.68:1 dark on the panel. Buttons keep their
+     own styling (:not(.button)).
+   - Category and row titles (.navBlockTitle) take --cherry too —
+     they are the library's primary links. This supersedes the
+     colour declaration of the catalogue-rows rule above (same
+     selector, later in the file; the rule itself is preserved
+     verbatim per house discipline). The per-category colour
+     coding is untouched: it lives in the category colour lines
+     and the palette variables, not in the title text.
+   ================================================================ */
+.readerNavMenu {
+  background: var(--ground);
+  color: var(--ink);
+}
+.readerNavMenu .navSidebar {
+  background: var(--panel);
+  border-top-color: var(--panel);
+  border-bottom-color: var(--panel);
+}
+.readerNavMenu .navSidebarModule {
+  color: var(--ink);
+}
+.readerNavMenu h1,
+.readerNavMenu h2.styledH1 {
+  color: var(--ink);
+}
+.readerNavMenu .libraryMessage {
+  color: var(--secondary);
+}
+.readerNavMenu .navSidebar a:not(.button) {
+  color: var(--cherry);
+}
+.readerNavMenu .navBlockTitle {
+  color: var(--cherry);
+}
+
+/* ================================================================
+   Book page surfaces: chapter tiles, the Download Text controls,
+   the Versions tab, and the title language toggle — added
+   2026-11-11, theme 20261111.6.
+
+   Diagnosis (computed styles, local, both schemes — see
+   LIVE-VERIFICATION.md, the book-page addendum): the book page
+   (BookPage.jsx — root classes "bookPage readerNavMenu", so the
+   static-surfaces section above already paints its ground and
+   sidebar) carries its OWN set of near-white surfaces that no
+   variable reaches, each an upstream literal or a variable the
+   sweep can only nudge:
+
+   - Chapter tiles: .textTableOfContents .sectionLink paints
+     background-color: #FBFBFA (literal, s2.css) with
+     color: var(--dark-grey). White boxes in both schemes
+     (numerals 5.39:1 on the tile — readable, but the tiles are
+     white slabs on a Lamplight page).
+   - Download dropdowns: .dropdown .dropdownMain paints
+     background: white (literal, s2.css), color: var(--dark-grey)
+     (5.58:1); the open list (.dropdownListBox / .dropdownList)
+     is white too, options in var(--dark-grey); a made selection
+     turns the trigger text var(--selected-option) — black.
+   - The Download button in its not-ready state is an ordinary
+     .button.disabled: background var(--lightest-grey) (nudged
+     #FBFAFA), color var(--medium-grey) — a white bar (4.68:1).
+     The ready state (var(--sefaria-blue), white text, 15.63:1)
+     is fine and is NOT touched.
+   - Versions tab pill: .bookPage .versionBlock
+     .versionBlockHeading .versionLanguage paints
+     background: #EDEDEC (literal, s2.css), color:
+     var(--dark-grey) (4.76:1); on the same tab the version
+     titles are literal black links (.versionBlock .versionTitle
+     a { color: black } — 1.17:1 on the dark ground).
+   - The title-area language toggle (.tocTitle .languageToggle)
+     is a literal #ccc outline + glyph in BOTH schemes
+     (s2.css): on the light ground the glyph measures 1.46:1 —
+     the one element of the set that failed in the LIGHT scheme.
+   - The Contents/Versions tab strip: the active tab's text is
+     literal black (.tab-view .tab-list .tab { color: black }) —
+     1.17:1 on the dark ground. (Inactive tabs already take
+     var(--dark-grey) upstream and are left alone.)
+
+   The repair scopes everything to .bookPage — the component
+   root, absent from the reader and the static pages — and
+   paints with the theme's tokens, no scheme blocks (the tokens
+   are already scheme-keyed). Controls keep a 1px var(--rule)
+   border so they stay visibly interactive on their surfaces.
+   The current-chapter tile (.sectionLink.current — upstream
+   var(--sefaria-blue) with white text) is excluded and keeps
+   upstream's treatment.
+
+   Contrast pairs, before -> after (light / dark), all AA:
+   - tile numerals --ink on --page:      5.39 -> 14.17 / 13.36
+   - dropdown text --ink on --page:      5.58 -> 14.17 / 13.36
+   - Download (disabled) --secondary
+     on --page:                          4.68 ->  5.26 /  7.81
+   - version pill --ink on --panel:      4.76 -> 11.89 / 11.39
+   - toggle glyph --secondary
+     on --ground:                        1.46 ->  4.95 /  8.66
+     (dark was 11.16; 8.66 keeps AA with margin)
+   - active tab --ink on --ground:       1.17 -> 13.34 / 14.82
+     (dark before; light black-on-cream was fine and stays so)
+   ================================================================ */
+.bookPage .textTableOfContents .sectionLink:not(.current) {
+  background-color: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.bookPage .dropdown .dropdownMain {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.bookPage .dropdown .dropdownMain.selected {
+  color: var(--ink);
+}
+.bookPage .dropdown .dropdownListBox,
+.bookPage .dropdown .dropdownList {
+  background: var(--page);
+}
+.bookPage .dropdown .dropdownList .dropdownOption {
+  color: var(--ink);
+}
+.bookPage .downloadTextModule .button.disabled {
+  background-color: var(--page);
+  color: var(--secondary);
+  border: 1px solid var(--rule);
+}
+.bookPage .tocTitle .languageToggle {
+  color: var(--secondary);
+  border-color: var(--secondary);
+}
+.bookPage .versionBlock .versionBlockHeading .versionLanguage {
+  background: var(--panel);
+  color: var(--ink);
+}
+.bookPage .versionBlock .versionTitle a {
+  color: var(--ink);
+}
+.bookPage .tab-view .tab-list .active .tab {
+  color: var(--ink);
+}
+
+/* ================================================================
+   DONATE SURFACES — the sticky sidebar footer's two donation
+   entries (2026-11-11, user's ruling: "remove the donate stuff")
+   ----------------------------------------------------------------
+   Every other donate surface is removed outright in the webpack
+   wrappers: the Support Sefaria / Sponsor a Day sidebar modules are
+   filtered by type in overrides/NavSidebar.jsx, and every
+   DonateLink rendering (desktop header, mobile nav menu, the
+   modules' buttons) is neutralised in overrides/Misc.jsx.
+
+   The sidebar footer's entries are the one surface no wrapper can
+   reach: upstream's SidebarFooter takes no props and builds its
+   list with an unexported helper (getSidebarFooterData), so the
+   entries exist only as rendered anchors. Exactly two of them are
+   donation entries:
+     - "Donate"      -> donate.sefaria.org (c_src=Footer)
+     - "Ways to Give" -> this origin's /ways-to-give (a route our
+       URLconf does not carry — it 404s — whose React page is the
+       Sefaria giving page)
+   They are hidden here by href, the same mechanism the theme
+   already uses for the desktop header block. The first rule is
+   deliberately global: no anchor to donate.sefaria.org may render
+   visibly anywhere on this site, whatever component emits it.
+   ================================================================ */
+a[href*="donate.sefaria.org"] {
+  display: none !important;
+}
+.stickySidebarFooter a[href$="/ways-to-give"] {
+  display: none !important;
+}
+
+/* ================================================================
+   Search page surfaces: result cards, the tab bar and its count
+   badges, the page search bar, the All Results / Exact Phrase
+   toggle, the sort dropdown and its open menu, and the Filters
+   sidebar — added 2026-11-11, theme 20261111.8.
+
+   Diagnosis (computed styles, local, both schemes — see
+   LIVE-VERIFICATION.md, the search-page addendum): the search
+   page (root .searchContent, inside .readerNavMenu, so the
+   static-surfaces section above already paints its ground and
+   its sidebar panel) carries its own set of near-white surfaces
+   and dark-on-dark text that no scheme-keyed variable reaches:
+
+   - Result cards: .searchResultCard paints background:
+     var(--white) — the sweep left --white at #FFFFFF in both
+     schemes — with the name and snippet in var(--near-black)
+     and the version/secondary lines in --secondary-text-grey,
+     a single-scheme value (#7D7063) that would sit at ~3.5:1
+     on the dark page surface.
+   - Tabs: the active tab's label is the literal black of
+     .tab-view .tab-list .tab — 1.17:1 on the dark ground;
+     inactive labels take var(--dark-grey), ~3.3:1 dark.
+   - Count badges: .searchTabCount paints var(--lighter-grey)
+     (#EFECEA) with var(--dark-grey) text — a white chip in the
+     dark scheme (4.74:1 in both).
+   - Page search bar: .searchPageSearchBar paints
+     var(--lighter-grey); its input text is var(--dark-grey).
+   - Toggle: .searchToggle paints var(--background-grey)
+     (#FBFAF9), its slider literal white; the active option is
+     var(--near-black), the inactive var(--darker-grey).
+   - Sort: .searchSortDropdown paints var(--lighter-grey) with
+     var(--darker-grey) text; its open menu
+     (.dropdown-option-list) is literal white with a #ccc
+     border and #aaa unselected rows — in the dark scheme the
+     selected row's label inherits the cream ink onto that
+     white (~1.2:1).
+   - Filters sidebar (already on --panel via .readerNavMenu):
+     the h2 takes var(--dark-grey) — 2.47:1 on the dark panel;
+     rows take literal #000 (1.52:1 dark) with their labels at
+     upstream's 0.4 opacity, so the row text proper measures
+     ~1.5:1 dark / ~3.4:1 light once the opacity is applied;
+     counts take var(--dark-grey) (2.47:1 dark); the filter
+     search box is literal #EDEDEC with black input text.
+
+   The repair scopes everything to .searchContent — the search
+   page's root, absent from the reader and the other static
+   pages — and paints with the theme's tokens, no scheme blocks
+   (the tokens are already scheme-keyed). Controls keep a 1px
+   var(--rule) border, matching the book page's download
+   controls. The toggle inverts upstream's paint (track --page,
+   slider --panel) so both options clear AA: --secondary on
+   --panel would measure only ~4.4:1 in the light scheme. The
+   card's left bar is an inline category colour and is NOT
+   touched; matched terms stay upstream's bold. The filter
+   label opacity is raised to 1 inside this scope only: at 0.4
+   the row text cannot reach AA on either scheme's panel,
+   whatever colour it is given.
+
+   Contrast pairs, before -> after (light / dark), all AA:
+   - active tab --ink on --ground:         19.11/1.17 -> 13.34 / 14.82
+   - inactive tab --secondary on --ground:  5.03/3.33 ->  4.95 /  8.66
+   - badge --ink on --panel:                4.74/4.74 -> 11.89 / 11.39
+   - search input --ink on --page:          4.74/4.74 -> 14.17 / 13.36
+   - toggle active --ink on --panel:       18.69/18.69 -> 11.89 / 11.39
+   - toggle inactive --secondary on --page: 6.76/6.76 ->  5.14 /  7.95
+   - sort label --ink on --page:            5.99/5.99 -> 14.17 / 13.36
+   - card name/snippet --ink on --page:    18.69/18.69 -> 14.17 / 13.36
+   - card version --secondary on --page:    4.81/4.81 ->  5.14 /  7.95
+   - menu unselected --secondary on --page: 2.24/7.0  ->  5.14 /  7.95
+     (approximate before: #aaa on white / on the dark page)
+   - Filters h2 --ink on --panel:           4.53/2.47 -> 11.89 / 11.39
+   - filter row --ink on --panel:          17.03/1.52 -> 11.89 / 11.39
+     (label at full opacity; see the note above)
+   - filter input --ink on --page:         17.93/17.93 -> 14.17 / 13.36
+   ================================================================ */
+.searchContent .searchResultCard {
+  background: var(--page);
+  border-bottom-color: var(--rule);
+}
+.searchContent .searchResultCard-name,
+.searchContent .searchResultCard-altName {
+  color: var(--ink);
+}
+.searchContent .searchResultCard-snippet {
+  color: var(--ink);
+}
+.searchContent .searchResultCard-secondary,
+.searchContent .searchResultCard-description,
+.searchContent .searchResultCard-crumb {
+  color: var(--secondary);
+}
+.searchContent .searchResultCard-versionName,
+.searchContent .searchResultCard-versionName *,
+.searchContent .searchResultCard-versionsToggle,
+.searchContent .searchResultCard-versionsToggle * {
+  color: var(--secondary);
+}
+.searchContent .searchResultCard-iconCircle {
+  background: var(--panel);
+}
+.searchContent .tab-view .tab-list .tab {
+  color: var(--secondary);
+}
+.searchContent .tab-view .tab-list .active .tab {
+  color: var(--ink);
+}
+.searchContent .tab-view .tab-list .tab .searchTabCount {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+.searchContent .searchPageSearchBar {
+  background-color: var(--page);
+  border: 1px solid var(--rule);
+}
+.searchContent .searchPageSearchBar input {
+  color: var(--ink);
+}
+.searchContent .searchToggle {
+  background: var(--page);
+  border-color: var(--rule);
+}
+.searchContent .searchToggle__slider {
+  background: var(--panel);
+}
+.searchContent .searchToggle__option {
+  color: var(--secondary);
+}
+.searchContent .searchToggle__option--active {
+  color: var(--ink);
+}
+.searchContent .searchSortDropdown {
+  background-color: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.searchContent .searchSortDropdown:hover,
+.searchContent .searchSortDropdown:focus-visible {
+  background-color: var(--panel);
+}
+.searchContent .dropdown-option-list {
+  background: var(--page);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.searchContent .dropdown-option-list tr.unselected {
+  color: var(--secondary);
+}
+.searchContent .searchFilters h2 {
+  color: var(--ink);
+}
+.searchContent .searchFilters .searchBox {
+  background: var(--page);
+  border: 1px solid var(--rule);
+}
+.searchContent .searchBox input.searchFiltersInput {
+  color: var(--ink);
+}
+.searchContent .searchFilterBoxes li {
+  color: var(--ink);
+}
+.searchContent .searchFilterBoxes li .checkboxAndText label,
+.searchContent .searchFilterBoxes li .checkboxAndText label:hover {
+  opacity: 1;
+}
+.searchContent .searchFilterBoxes li .filter-count {
+  color: var(--ink);
+}
+
+/* ================================================================
+   CONNECTIONS PANEL REMOVALS — the reader panel's "Translations"
+   top button and its "Resources" section (2026-11-11, user's
+   ruling: "remove the translations including resources")
+   ----------------------------------------------------------------
+   The panel (upstream ConnectionsPanel.jsx) composes its home
+   view internally — a row of top tool buttons, then titled
+   sections — and takes no prop that could drop a section, so a
+   component wrapper cannot reach these without replacing the
+   whole panel. The theme is the lane OVERRIDES.md puts first for
+   rendered-element removals, and upstream's own markup carries
+   stable, language-independent identity hooks to key on:
+   ToolsButton renders data-name="<English name>" on every button
+   it emits, in both interface languages.
+
+   - "Translations": the button in .topToolsButtons whose
+     data-name is "Translations". Its container goes with it (an
+     emptied .toolsButtonContainer would leave a gap in the row).
+     About this Text, Table of Contents and Search in this Text —
+     the rest of the row — are untouched.
+   - "Resources": the ConnectionsPanelSection whose list is
+     upstream's ResourcesList — the only .toolButtonsList in the
+     panel holding Sheets / Web Pages / Topics / Manuscripts /
+     Torah Readings buttons. The section is a fragment (header div
+     + list as adjacent siblings), so the header is matched by its
+     adjacency to that list. The "Tools" section (Add to Sheet,
+     Dictionaries, Notes, Share, Feedback, Advanced) is a
+     different list and stays, as does Related Texts.
+   ================================================================ */
+.connectionsPanel .topToolsButtons .toolsButtonContainer:has(> a.toolsButton[data-name="Translations"]) {
+  display: none !important;
+}
+.connectionsPanel .connectionPanelSectionHeader:has(
+  + .toolButtonsList > .toolsButtonContainer > a.toolsButton[data-name="Web Pages"],
+  + .toolButtonsList > .toolsButtonContainer > a.toolsButton[data-name="Sheets"],
+  + .toolButtonsList > .toolsButtonContainer > a.toolsButton[data-name="Topics"],
+  + .toolButtonsList > .toolsButtonContainer > a.toolsButton[data-name="Manuscripts"],
+  + .toolButtonsList > .toolsButtonContainer > a.toolsButton[data-name="Torah Readings"]
+) {
+  display: none !important;
+}
+.connectionsPanel .toolButtonsList:has(
+  > .toolsButtonContainer > a.toolsButton[data-name="Web Pages"],
+  > .toolsButtonContainer > a.toolsButton[data-name="Sheets"],
+  > .toolsButtonContainer > a.toolsButton[data-name="Topics"],
+  > .toolsButtonContainer > a.toolsButton[data-name="Manuscripts"],
+  > .toolsButtonContainer > a.toolsButton[data-name="Torah Readings"]
+) {
+  display: none !important;
+}
+
+/* ================================================================
+   CHROME LINK REMOVALS — Help, Contact Us, Newsletter, Blog,
+   Instagram, Facebook, YouTube, Shop (2026-11-11, user's list)
+   ----------------------------------------------------------------
+   These entries live in upstream's sticky sidebar footer
+   (getSidebarFooterData in NavSidebar.jsx): the footer's data
+   helper is not exported and SidebarFooter takes no props, so —
+   exactly as with the footer's Donate / Ways to Give entries
+   above — the rendered anchors are hidden by href. Seven of the
+   eight destinations are Sefaria-specific URLs, so the rules are
+   deliberately global in the same spirit as the donate rule: no
+   anchor to Sefaria's help centre / contact address / blog /
+   social accounts / store may render anywhere on this site.
+
+   - Help: every help-centre anchor — the sidebar footer entry,
+     the header's "?" icon button, both account-dropdown "Help"
+     items, and the mobile menu's "Get Help" button — points at
+     help.sefaria.org (HELP_CENTER_URLS, which stays in settings:
+     Header.jsx reads the key unconditionally; only the visible
+     entries go).
+   - Newsletter: the footer's /newsletter entry (scoped to the
+     footer: the href is this origin + "/newsletter", which other
+     origins' links must not trip on), and the signup box where it
+     renders inside a sidebar (.navSidebar), per the ruling that
+     the box goes with the entry. The /newsletter page itself is a
+     destination, not chrome, and is untouched.
+   - Contact Us: mailto:hello@sefaria.org — Sefaria's address;
+     its only chrome instance is the footer entry.
+   Remaining footer entries (About, Terms, Privacy Policy) stay.
+   ================================================================ */
+a[href*="help.sefaria.org"] {
+  display: none !important;
+}
+a[href="mailto:hello@sefaria.org"] {
+  display: none !important;
+}
+.stickySidebarFooter a[href$="/newsletter"] {
+  display: none !important;
+}
+.navSidebar .newsletterSignUpBox {
+  display: none !important;
+}
+a[href*="blog.sefaria.org"] {
+  display: none !important;
+}
+a[href*="instagram.com/sefariaproject"] {
+  display: none !important;
+}
+a[href*="facebook.com/sefaria.org"] {
+  display: none !important;
+}
+a[href*="youtube.com/user/SefariaProject"] {
+  display: none !important;
+}
+a[href*="store.sefaria.org"] {
+  display: none !important;
+}
+
+/* ================================================================
+   GLOBAL CHROME — header search + suggestions, header dropdown
+   menus, the Library Assistant pill, primary buttons, the cookie
+   banner, the mobile menu, reader panel grounds, the connections
+   panel, the display-settings menu, the auth pages, and the
+   static-page leftovers earlier sections missed (2026-11-11,
+   user's order: "Do that too. Do everything you can find.")
+   ----------------------------------------------------------------
+   A headless sweep of every reachable surface (light + emulated
+   dark, fresh profiles) inventoried what the page-scoped sections
+   never reached: these components are global chrome or shared
+   components, styled by upstream literals (#FFFFFF dropdowns and
+   menus, #212E50 cookie banner, #FBFBFA connections panel, the
+   white auth card on Sefaria blue) or by upstream variables the
+   root sweep only nudged (--lighter-grey header search box,
+   --sefaria-blue primary buttons and links). Every rule below is
+   scoped to the component's own classes and paints from the
+   locked tokens; all pairs verified WCAG AA in both schemes.
+   The sidebar footer was already painted by the static-pages
+   section and its remaining links are cherry in both schemes —
+   verified in the sweep, nothing to add. Surfaces CSS cannot
+   reach are listed in LIVE-VERIFICATION Addendum 19.
+   ================================================================ */
+
+/* Header search box: upstream --lighter-grey (#EFECEA) reads as a
+   white pill on the dark header; the input text is literal black. */
+.header .searchBox {
+  background: var(--panel);
+}
+.header .searchBox .search {
+  color: var(--ink);
+}
+.header .searchBox input::placeholder {
+  color: var(--secondary);
+}
+
+/* Header search suggestions: .autocomplete-dropdown is a literal
+   #FFFFFF slab (s2.css); suggestion text inherits black, group
+   titles compute to --medium-grey-legacy (2.78:1 on white). */
+.autocomplete-dropdown {
+  background: var(--page);
+  color: var(--ink);
+}
+.autocomplete-dropdown .search-suggestion {
+  color: var(--ink);
+}
+.autocomplete-dropdown .search-suggestion.highlighted {
+  background: var(--panel);
+}
+.autocomplete-dropdown .search-group-suggestions {
+  border-bottom-color: var(--rule);
+}
+.autocomplete-dropdown .type-title,
+.autocomplete-dropdown .search-override-text {
+  color: var(--secondary);
+}
+
+/* Header dropdown menus (account, language, sheets panel):
+   upstream .headerDropdownMenu .dropdownLinks-menu is #FFFFFF. */
+.header .headerDropdownMenu .dropdownLinks-menu,
+.sheetsInPanel .headerDropdownMenu .dropdownLinks-menu {
+  background: var(--page);
+  color: var(--ink);
+}
+.header .headerDropdownMenu .dropdownLinks-menu a,
+.sheetsInPanel .headerDropdownMenu .dropdownLinks-menu a {
+  color: var(--ink);
+}
+
+/* Library Assistant pill: upstream chatbot purple (#7C4152 after
+   the root sweep) with white text. Cherry carries it in light;
+   in dark the lifted cherry needs the dark page colour as text
+   (white on it is only ~3:1). */
+.header .libraryAssistantPill {
+  background: var(--cherry);
+  color: var(--page);
+}
+
+/* Primary buttons — one component everywhere it appears: header
+   Sign Up, the sidebar Sign Up, the auth primary actions, the
+   skip link. Upstream paints them --sefaria-blue (or white for
+   the "secondary" variant) via --theme-button-background. */
+a.sefaria-common-button,
+button.sefaria-common-button {
+  background: var(--cherry);
+  color: var(--page);
+}
+
+/* Cookie banner: upstream cookies-notification.scss is a literal
+   navy slab (#212E50) with white text and a pure-white OK button
+   (.button.white: white bg, #333 text). */
+.cookiesNotification {
+  background: var(--panel);
+  color: var(--ink);
+  border-top-color: var(--rule);
+}
+.cookiesNotification a {
+  color: var(--cherry);
+}
+.cookiesNotification .button.white {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+/* Mobile hamburger menu: upstream .mobileNavMenu is literal
+   white with black text — a full-screen white slab in dark. */
+.mobileNavMenu {
+  background: var(--page);
+  color: var(--ink);
+}
+.mobileNavMenu a,
+.mobileNavMenu h3 {
+  color: var(--ink);
+}
+.mobileNavMenu .mobileAccountLinks {
+  background: var(--panel);
+}
+
+/* Reader grounds: .readerContent and the panels themselves
+   compute to upstream white in both schemes (the sheet and the
+   nav menu paint over most of it, but the connections column and
+   the panel gutters show it). The ground is the intended
+   backdrop everywhere; sheets and panels paint above it. */
+.readerContent,
+.readerPanel,
+.readerPanel.light {
+  background: var(--ground);
+}
+
+/* Connections panel: upstream #FBFBFA slab (the .navSidebar
+   colour) plus a #EDEDED header bar in .readerControls. Painted
+   as a sidebar: panel ground, ink text; the panel's section
+   headers compute to --dark-grey (2.89:1 on the dark page). */
+.connectionsPanel,
+.connectionsPanel .texts.content {
+  background: var(--panel);
+  color: var(--ink);
+}
+.readerControls.connectionsHeader {
+  background: var(--panel);
+  color: var(--ink);
+}
+.connectionsPanelHeader,
+.connectionsPanel .connectionPanelSectionHeader {
+  color: var(--ink);
+}
+
+/* Display-settings menu: .texts-properties-menu is literal white
+   with a --lighter-grey border and shadow (s2.css). */
+.texts-properties-menu {
+  background: var(--page);
+  color: var(--ink);
+  border-color: var(--rule);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Panel close button: the × computes to --dark-grey, 2.89:1 on
+   the dark page. */
+.readerNavMenuCloseButton {
+  color: var(--secondary);
+}
+
+/* Auth pages: upstream .sefaria-auth-page is --sefaria-blue under
+   Sefaria's own background artwork; the card is literal #fff with
+   #121212 text and --sefaria-blue links (1.5:1 once the card sits
+   on the dark page colour). Provider buttons are #fff with a
+   --sefaria-blue border; the divider is #707070 on #e6e6e6. */
+.sefaria-auth-page {
+  background-color: var(--ground);
+  background-image: none;
+  color: var(--ink);
+}
+.sefaria-auth-card {
+  background: var(--page);
+  color: var(--ink);
+}
+.sefaria-auth-card-heading {
+  color: var(--ink);
+}
+.sefaria-auth-card-sub,
+.sefaria-auth-card label {
+  color: var(--secondary);
+}
+.sefaria-legal-text {
+  color: var(--secondary);
+}
+.sefaria-auth-card a,
+.sefaria-legal-text a {
+  color: var(--cherry);
+}
+.sefaria-auth-card input {
+  background: var(--ground);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.sefaria-provider-button {
+  background: var(--panel);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.sefaria-provider-button * {
+  color: var(--ink);
+}
+.sefaria-provider-button:hover,
+.sefaria-provider-button-shell:hover .sefaria-provider-button {
+  background: var(--page);
+  border-color: var(--frame);
+}
+.sefaria-divider {
+  color: var(--secondary);
+}
+.sefaria-divider::before,
+.sefaria-divider::after {
+  background: var(--rule);
+}
+.sefaria-auth-card-back {
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+/* Static-page leftovers the earlier sections missed:
+   - sidebar module headings: .navSidebarModule h3 computes to
+     --dark-grey (2.47:1 on the dark panel);
+   - calendar listing links (.navBlock.calendarListing a) are
+     --dark-grey (3.21:1 on the dark ground);
+   - the topics landing search pill is #EDEDEC with a black input;
+   - the topics parasha link is an upstream blue (#4B71B7, 4.4:1
+     on the light ground) and its heading --dark-grey;
+   - the topics-page newsletter inputs are plain white inputs. */
+.navSidebar .navSidebarModule h3 {
+  color: var(--ink);
+}
+.navBlock.calendarListing a {
+  color: var(--ink);
+}
+.topic-landing-search-container {
+  background: var(--panel);
+}
+.topic-landing-search-input {
+  color: var(--ink);
+}
+.topic-landing-search-input::placeholder {
+  color: var(--secondary);
+}
+.topic-landing-parasha h2 {
+  color: var(--ink);
+}
+.browse-all-parashot-prompt a {
+  color: var(--cherry);
+}
+.topic-landing-newsletter input {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.newsletterInput {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+/* Django static pages — /about, /terms, /privacy-policy (and the
+   Hebrew /about): rendered through upstream's base.html into
+   #staticContentWrapper, a #FBFBFA band in BOTH schemes, holding
+   the document in .container.doc with headings in --dark-grey
+   and body text in literal black. No React page scope reaches
+   this DOM. Scoped to the wrapper id, which only these template
+   pages carry: the wrapper takes the ground, the document the
+   page colour, text the ink. */
+#staticContentWrapper {
+  background: var(--ground);
+  color: var(--ink);
+}
+#staticContentWrapper .container.doc {
+  background: var(--page);
+  color: var(--ink);
+}
+#staticContentWrapper h1,
+#staticContentWrapper h2,
+#staticContentWrapper h3,
+#staticContentWrapper h4 {
+  color: var(--ink);
+}
+#staticContentWrapper a {
+  color: var(--cherry);
+}
+
+/* Sweep fix-ups — specificity battles the first pass lost,
+   found by re-running the sweep probe against the deployed
+   section (each upstream rule named; our rule mirrors its
+   specificity and wins by cascade order):
+   - .readerNavTop .readerNavMenuCloseButton (0,2,0) sets
+     --dark-grey on the panel close ×;
+   - .readerControls.connectionsHeader.fullPanel (0,3,0) sets
+     the #EDEDED connections header bar;
+   - common-components.css paints .sefaria-common-button *
+     with --theme-button-text (white) at (0,1,1) — the button
+     label span stayed white on the dark lifted cherry (2.95:1);
+   - the connections panel's tool buttons inherit literal #000
+     through an upstream ancestor rule, under the panel's own
+     color — the containers and buttons are painted directly;
+   - the mobile menu's Library Assistant item keeps the chatbot
+     purple (2.1:1 on the dark page), its inactive language
+     option the legacy grey, its separator --dark-grey. */
+.readerNavTop .readerNavMenuCloseButton {
+  color: var(--secondary);
+}
+.readerControls.connectionsHeader {
+  background: var(--panel);
+}
+.readerControls.connectionsHeader.fullPanel {
+  background: var(--panel);
+  color: var(--ink);
+}
+a.sefaria-common-button *,
+button.sefaria-common-button * {
+  color: var(--page);
+}
+.connectionsPanel .topToolsButtons,
+.connectionsPanel .toolButtonsList,
+.connectionsPanel .toolsButton,
+.connectionsPanel .toolsButton span {
+  color: var(--ink);
+}
+.mobileNavMenu .libraryAssistantMenuItem,
+.mobileNavMenu .libraryAssistantMenuItem * {
+  color: var(--cherry);
+}
+/* The mobile menu's Library Assistant item is hidden, matching the
+   header entry's treatment; the chat widget's Ask button is the
+   assistant entry point. The colour rule above is retained — it
+   still governs the item if this rule is ever lifted. */
+.mobileNavMenu .libraryAssistantMenuItem {
+  display: none;
+}
+.mobileNavMenu a.inactive {
+  color: var(--ink);
+}
+.mobileNavMenu .separator {
+  color: var(--ink);
+}
+
+/* Sweep fix-ups, round two — the deployed re-sweep showed two
+   upstream rules the mirrored specificity still did not beat
+   (s2.css loads late in the cascade for these elements, so ties
+   go upstream; both rules below are one notch stronger):
+   - the reader top bar's close × takes --darker-grey from the
+     base .readerNavMenuCloseButton rule (s2.css:6328);
+   - the connections panel's section-header label colour lives
+     on the inner span (.connectionPanelSectionHeaderInner,
+     s2.css:8701), not the header div painted in round one. */
+.readerApp .readerNavMenuCloseButton {
+  color: var(--secondary);
+}
+.readerApp .readerNavTop .readerNavMenuCloseButton {
+  color: var(--secondary);
+}
+.connectionsPanel .connectionPanelSectionHeader span.connectionPanelSectionHeaderInner {
+  color: var(--ink);
+}
+
+/* Module switcher removal (desktop waffle + mobile menu entries).
+   Pin a21795433acda757f7c5f4bb973532f3303f876a; user ruling
+   2026-11-11: remove just the switcher. Header.jsx renders
+   ModuleSwitcher unconditionally — no config or site-settings
+   switch exists (see OVERRIDES.md §8). The desktop rule keys on
+   upstream's own analytics stamp: ModuleSwitcher is the only
+   component that passes analyticsFeatureName to DropdownMenu,
+   which renders it as data-anl-feature_name="module_switcher"
+   on the wrapper div — the account and globe dropdowns carry no
+   such attribute and cannot be caught by it. The mobile rule
+   uses upstream's own class for the switcher rows in the
+   slide-out menu.
+   Cascade, measured live 2026-11-11: the desktop rule needs
+   !important — header.css sets display:flex on .headerInner
+   descendants through a long :not() chain whose specificity
+   (~0,11,0) no reasonable selector beats (same situation as the
+   toolbar hide, OVERRIDES.md §4). The mobile rule instead
+   out-specifies upstream's own chain in s2.css
+   (.mobileNavMenu .mobileAccountLinks .mobileModuleSwitcher,
+   0,3,0) by adding the element name (0,3,1), and this sheet
+   loads last. */
+.header-icons .headerDropdownMenu[data-anl-feature_name="module_switcher"] {
+  display: none !important;
+}
+.mobileNavMenu .mobileAccountLinks a.mobileModuleSwitcher {
+  display: none;
+}
+
+/* Learning Schedules entries as plain labels (daf rule added
+   2026-11-11, theme 20261111.14; extended to the whole module,
+   theme 20261111.18). Each dafyomi row's displayValue names the
+   real daf (data/generate-schedule.py), but the calendar
+   builders always emit the row Ref's url and upstream's link
+   components always render anchors, so in UPSTREAM's rendering
+   every line of the module is a link into the Tomer Devorah
+   reader. User rulings: the Daf Yomi entry shows as a plain
+   label (2026-11-11 19:35), and the whole module shows as
+   unlinked text (19:45/19:46). The sidebar module itself is the
+   NavSidebar wrapper's composed text module, which contains no
+   anchors at all — on /texts these rules therefore match
+   nothing. They remain as the standing de-link for any
+   upstream-shaped rendering of the module inside a sidebar:
+   every readingsSection anchor (2nd child = portion, 3rd =
+   Haftarah, 4th = Daf Yomi; title is the 1st child — DOM per
+   upstream source + Addendum 4) and the module's "All Learning
+   Schedules" footer anchor. De-linked means: no pointer events
+   (no click, no hover state), default cursor, the surrounding
+   text colour, no underline. */
+.navSidebar .navSidebarModule:has(> .readingsSection) > .readingsSection:nth-child(2) .navSidebarLink a,
+.navSidebar .navSidebarModule:has(> .readingsSection) > .readingsSection:nth-child(3) .navSidebarLink a,
+.navSidebar .navSidebarModule:has(> .readingsSection) > .readingsSection:nth-child(4) .navSidebarLink a,
+.navSidebar .navSidebarModule:has(> .readingsSection) > a.allLink {
+  pointer-events: none;
+  cursor: default;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Library Assistant UI: the global hide that stood here
+   (added 2026-11-11, theme 20261111.16, per the 19:44 ruling
+   "Hide the UI element") was REMOVED 2026-11-11 (theme
+   20261111.28) on the owner's new ruling: the assistant is
+   enabled, served by our self-hosted ai-chatbot service and
+   backed by his FreeLLMAPI — for LOGGED-IN USERS ONLY. The
+   logged-in-only scope is enforced by upstream's own gates,
+   not by CSS: the anonymous remote-config gate stays false
+   (Addendum 19), so logged-out pages never receive the widget
+   script at all, and each profile's own library_assistant
+   setting decides for logged-in users. Rollback = restore the
+   four display:none rules that stood here (a.libraryAssistantLink,
+   a.libraryAssistantMenuItem, lc-chatbot,
+   .noSearchResults--withAssistant .noSearchResults-body) and
+   unset CHATBOT_API_BASE_URL in the web container's env. */
+
+/* /saved sidebar: the mobile-app module is removed (2026-11-11,
+   theme 20261111.18). Pin a21795433acda757f7c5f4bb973532f3303f876a;
+   user ruling 2026-11-11: remove the /saved sidebar navigation
+   (the <aside class="navSidebar"> whose aria-label is "Sidebar
+   navigation") — unless About / Terms / Privacy Policy are shown
+   on that page only inside it, in which case remove just the
+   mobile-app section. The conditional was checked logged-in at
+   origin (LIVE-VERIFICATION.md Addendum 27): the page has no
+   <footer> at all; the header's one /about item sits inside the
+   (hidden) module-switcher dropdown; the only legal link outside
+   the sidebar is the cookie banner's "Learn More". About and
+   Terms appear ONLY in the sidebar's sticky footer — whose only
+   visible entries are now exactly About, Terms and Privacy
+   Policy (the rest of its list is already hidden above) — so the
+   sidebar stays and only the app module goes.
+   The module is upstream's GetTheApp ("Get the Mobile App" —
+   /mobile pitch + App Store / Google Play buttons), matched here
+   by its own App Store anchor. Scope: .navTitleTab exists only
+   in UserHistoryPanel.jsx (the Saved / History / Notes panel —
+   one component, one sidebar), so the :has() scope confines the
+   rule to that panel family. TopicPageAll's sidebar carries the
+   same module type under a different panel and is NOT touched. */
+.readerNavMenu:has(.navTitleTab) aside.navSidebar .navSidebarModule:has(a[href^="https://itunes.apple.com"]) {
+  display: none;
+}
+
+/* ================================================================
+   ACCOUNT SETTINGS PAGE — /settings/account (added 2026-11-11,
+   theme 20261111.19; owner's field report: "account settings
+   has white background")
+   ----------------------------------------------------------------
+   A Django-template page (templates/account_settings.html
+   extends base.html): <div id="accountSettingsPage"
+   class="static biReady"> inside the #staticContentWrapper the
+   chrome sweep painted. The sweep never reached it — the route
+   is login-gated, so it was not among the sweep's states — and
+   its static scope keyed on .container.doc, which this page
+   does not carry: the white lives on the page element's own
+   .static rule (common.css: background #FBFBFA in both
+   schemes), the content column .inner unpainted above it.
+   Measured before (origin, logged in, light + emulated dark):
+   the slab #FBFBFA in both schemes; in dark the page text sat
+   at 1.17:1 on it (lamplight ink on the white slab), every
+   off-state toggle label 1.17:1, labels literal #000, the h1
+   and the info line the root-swept --dark-grey, inputs white
+   with --medium-grey text, the selected toggle and the blue
+   buttons upstream navy #1E185D. Everything below is scoped
+   to the page's own id, which no other page carries; tokens
+   only. Composition follows the sweep's auth-page precedent:
+   the page takes the ground (seamless with the wrapper paint),
+   form surfaces take the page colour, the selected toggle and
+   the disabled field take the panel, primary buttons take the
+   cherry with page-coloured text (the sweep's pairing).
+   ================================================================ */
+#accountSettingsPage {
+  background: var(--ground);
+  color: var(--ink);
+}
+#accountSettingsPage .headerWithButtons h1 {
+  color: var(--ink);
+}
+#accountSettingsPage label {
+  color: var(--ink);
+}
+#accountSettingsPage label .sub {
+  color: var(--secondary);
+}
+#accountSettingsPage .additional-info {
+  color: var(--secondary);
+}
+#accountSettingsPage .loginMethodText,
+#accountSettingsPage .loginMethodEmail {
+  color: var(--ink);
+}
+#accountSettingsPage input {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+#accountSettingsPage input::placeholder {
+  color: var(--secondary);
+}
+#accountSettingsPage input[disabled="disabled"] {
+  background: var(--panel);
+  color: var(--ink);
+}
+#accountSettingsPage .toggleOption {
+  background: var(--page);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+#accountSettingsPage .toggleOption.on,
+#accountSettingsPage .toggleOption:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+#accountSettingsPage .button {
+  background: var(--cherry);
+  color: var(--page);
+}
+#accountSettingsPage .button.transparent {
+  background: transparent;
+  color: var(--ink);
+}
+#accountSettingsPage #email-edit-errors,
+#accountSettingsPage #reading-history-warning {
+  color: var(--cherry);
+}
+#accountSettingsPage #email-edit-ok {
+  color: var(--ink);
+}
+
+/* Mobile slide-out menu: Topics and "More from Sefaria" entries
+   removed (2026-11-11, theme 20261111.22). Pin
+   a21795433acda757f7c5f4bb973532f3303f876a; owner ruling
+   2026-11-11 20:06: "Yeah there are a few items on mobile that
+   need to be removed. Topics, ... And remove More from Sefaria."
+   Header.jsx's MobileNavMenu renders both entries as plain
+   anchors with no config or site-settings switch (OVERRIDES.md
+   §8 pattern), so the hide keys on the hrefs themselves — the
+   proven lane for menu rows (the switcher rows above, the
+   cleanup batch's href-keyed chrome hides):
+     - Topics: <a href="/topics"> in the library block (a
+       Voices-module variant carries the same href; this instance
+       runs the library module, and the rule removes the entry in
+       either case). The /topics PAGE is untouched — only the
+       menu entry goes.
+     - More from Sefaria: <a href="/products">, the leftover row
+       the module-switcher removal (Addendum 22) deliberately
+       left for this ruling.
+   Cascade, from upstream source: s2.css's `.mobileNavMenu a`
+   (0,1,1) sets display:block; these selectors are (0,2,1) and
+   this sheet loads last — no !important. The menu's third change
+   from the same ruling — the About entry's label and URL — is
+   NOT here: a label is content, not paint (label:
+   overrides/strings.js; URL: sites/otzar/urls.py redirect). */
+.mobileNavMenu a[href="/topics"],
+.mobileNavMenu a[href="/products"] {
+  display: none;
+}
+
+/* ================================================================
+   Reader display-settings menu ("Aa" panel) — the option rows,
+   layout swatches, and font-size steppers in dark mode
+   (2026-11-11, theme 20261111.21; stamps skip .20, reserved by
+   the mobile-menu section above). Pin
+   a21795433acda757f7c5f4bb973532f3303f876a. Owner's screenshot
+   2026-11-11 20:08: in dark mode the panel's rows render as
+   light cream boxes with dark text inside the dark panel, and
+   the Font Size steppers look light too; the Layout row below
+   renders properly dark. Refinement 2026-11-11 20:10: "The − and
+   + don't look very good in light mode either. Best is
+   transparent background."
+   ----------------------------------------------------------------
+   Diagnosis (computed styles at the origin, before this section;
+   identical in both schemes — upstream's rules for the panel
+   internals are modeless, and the chrome sweep had painted only
+   the container):
+     - unselected rows: upstream
+       .show-source-translation-buttons .button:has(input:not(
+       :checked)) paints background var(--lighter-grey) (#EFECEA)
+       with color black — the cream boxes.
+     - selected row: no row rule at all; the label falls back to
+       upstream's generic .button (background var(--sefaria-blue),
+       colour white) — rgb(30, 24, 93) after the root sweep.
+     - radio circles: background #fff literal; unchecked ring
+       var(--medium-grey); the checked ::before tick takes
+       var(--sefaria-blue).
+     - layout swatches: mask glyphs, unchecked var(--dark-grey),
+       checked var(--sefaria-blue) — already dark, but the checked
+       accent is the same off-palette navy.
+     - steppers: .font-size-button background white literal in
+       BOTH schemes (border: none — the box was the fill, not a
+       border); the glyph is upstream's #6f6f6f SVG on top.
+     - row dividers: .text-menu-border background
+       var(--lighter-grey), a cream hairline in dark.
+   Treatment (dark rules keyed exactly as this theme keys dark —
+   [data-mode="dark"], then the prefers-color-scheme block gated
+   on :root:not([data-mode="light"]); light mode untouched
+   except the steppers, per the refinement):
+     - unselected rows take --panel with --ink text (11.3:1);
+     - the selected row takes the house selected treatment the
+       chrome sweep set for primary buttons: --cherry ground,
+       --page text (5.65:1 in Lamplight);
+     - radio circles take a --page disc with a --secondary ring;
+       the checked tick takes --cherry on the --page disc;
+     - layout swatches: unchecked glyph --secondary, checked
+       --cherry (the selected accent, replacing the navy);
+     - dividers take --rule;
+     - the panel's toggle switches (Vowels) share the panel's
+       selected accent: on-track --cherry (was the same navy),
+       off-track --panel — one extension beyond the rows, made so
+       nothing in the panel keeps the off-palette colour;
+       the knob stays upstream white, as in light mode;
+     - steppers: transparent background in BOTH schemes (the
+       refinement); in dark the #6f6f6f glyph is lightened with
+       brightness(2.2), which lands it at the --ink luminance
+       (~13:1 on the dark page) — a glyph tint, not a surface.
+   Hover: upstream's only hover rule for these labels
+   (.button:hover) sets colour alone and loses to the :has rules
+   above in every state — no light flash. No !important anywhere
+   in this section: every selector out-specifies upstream's by
+   the scope + mode-key prefixes, and this sheet loads last.
+   ================================================================ */
+
+/* Font-size steppers: transparent in both schemes (owner
+   refinement, 2026-11-11 20:10). Upstream .font-size-button
+   (s2.css) sets background-color: white with border: none. */
+.texts-properties-menu .font-size-button {
+  background-color: transparent;
+}
+
+/* --- Dark: explicit [data-mode="dark"] --- */
+[data-mode="dark"] .texts-properties-menu .show-source-translation-buttons .button:has(input:not(:checked)) {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+[data-mode="dark"] .texts-properties-menu .show-source-translation-buttons .button:has(input:checked) {
+  background-color: var(--cherry);
+  color: var(--page);
+}
+[data-mode="dark"] .texts-properties-menu .show-source-translation-buttons input[type="radio"] {
+  background-color: var(--page);
+  border-color: var(--secondary);
+}
+[data-mode="dark"] .texts-properties-menu .show-source-translation-buttons input[type="radio"]:checked::before {
+  background-color: var(--cherry);
+}
+[data-mode="dark"] .texts-properties-menu .layout-button input {
+  background-color: var(--secondary);
+}
+[data-mode="dark"] .texts-properties-menu .layout-button input:checked {
+  background-color: var(--cherry);
+}
+[data-mode="dark"] .texts-properties-menu .text-menu-border {
+  background-color: var(--rule);
+}
+[data-mode="dark"] .texts-properties-menu .toggle-switch-inner::before {
+  background-color: var(--cherry);
+}
+[data-mode="dark"] .texts-properties-menu .toggle-switch-inner::after {
+  background-color: var(--panel);
+}
+[data-mode="dark"] .texts-properties-menu .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner::after {
+  background-color: var(--panel);
+}
+[data-mode="dark"] .texts-properties-menu .font-size-button img {
+  filter: brightness(2.2);
+}
+
+/* --- Dark: OS preference, no explicit light choice --- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .texts-properties-menu .show-source-translation-buttons .button:has(input:not(:checked)) {
+    background-color: var(--panel);
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .show-source-translation-buttons .button:has(input:checked) {
+    background-color: var(--cherry);
+    color: var(--page);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .show-source-translation-buttons input[type="radio"] {
+    background-color: var(--page);
+    border-color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .show-source-translation-buttons input[type="radio"]:checked::before {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .layout-button input {
+    background-color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .layout-button input:checked {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .text-menu-border {
+    background-color: var(--rule);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .toggle-switch-inner::before {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .toggle-switch-inner::after {
+    background-color: var(--panel);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner::after {
+    background-color: var(--panel);
+  }
+  :root:not([data-mode="light"]) .texts-properties-menu .font-size-button img {
+    filter: brightness(2.2);
+  }
+}
+
+/* ================================================================
+   Reader display-settings menu — the same treatment in light
+   mode. The section above keyed its rules to dark only, so in
+   light mode the panel's internals still fell through to
+   upstream's modeless rules and the root variable sweep:
+   census (headless Chromium at the origin, panel open, light
+   scheme, before this section):
+     - selected row: upstream's generic .button ground,
+       var(--sefaria-blue) — rgb(30, 24, 93) after the sweep —
+       with white text;
+     - the checked radio tick, the checked layout swatch, and
+       the Vowels toggle's on-track (::before) take the same
+       var(--sefaria-blue);
+     - unselected rows: var(--lighter-grey) (#EFECEA) with
+       color black (upstream's literal);
+     - radio circles: #fff discs, var(--medium-grey) rings;
+     - layout swatches unchecked: var(--dark-grey);
+     - row dividers: var(--lighter-grey).
+   In dark mode every one of these slots already computes the
+   panel treatment above (cherry selected ground, panel rows,
+   page discs, rule dividers). Treatment: the identical
+   declarations, keyed for light exactly as the dark section is
+   keyed for dark — [data-mode="light"], then the
+   prefers-color-scheme block gated on
+   :root:not([data-mode="dark"]) — so no rule here can match in
+   a dark rendering and dark computed values are unchanged by
+   construction. All values are the scheme-keyed tokens, so
+   each slot lands on its light token value. The font-size
+   steppers are already transparent in both schemes (section
+   above); their glyph is upstream's #6f6f6f SVG, a
+   near-achromatic grey, and keeps it in light. The toggle knob
+   stays upstream white, as in the dark treatment.
+   ================================================================ */
+
+/* --- Light: explicit [data-mode="light"] --- */
+[data-mode="light"] .texts-properties-menu .show-source-translation-buttons .button:has(input:not(:checked)) {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+[data-mode="light"] .texts-properties-menu .show-source-translation-buttons .button:has(input:checked) {
+  background-color: var(--cherry);
+  color: var(--page);
+}
+[data-mode="light"] .texts-properties-menu .show-source-translation-buttons input[type="radio"] {
+  background-color: var(--page);
+  border-color: var(--secondary);
+}
+[data-mode="light"] .texts-properties-menu .show-source-translation-buttons input[type="radio"]:checked::before {
+  background-color: var(--cherry);
+}
+[data-mode="light"] .texts-properties-menu .layout-button input {
+  background-color: var(--secondary);
+}
+[data-mode="light"] .texts-properties-menu .layout-button input:checked {
+  background-color: var(--cherry);
+}
+[data-mode="light"] .texts-properties-menu .text-menu-border {
+  background-color: var(--rule);
+}
+[data-mode="light"] .texts-properties-menu .toggle-switch-inner::before {
+  background-color: var(--cherry);
+}
+[data-mode="light"] .texts-properties-menu .toggle-switch-inner::after {
+  background-color: var(--panel);
+}
+[data-mode="light"] .texts-properties-menu .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner::after {
+  background-color: var(--panel);
+}
+
+/* --- Light: OS preference, no explicit dark choice --- */
+@media (prefers-color-scheme: light) {
+  :root:not([data-mode="dark"]) .texts-properties-menu .show-source-translation-buttons .button:has(input:not(:checked)) {
+    background-color: var(--panel);
+    color: var(--ink);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .show-source-translation-buttons .button:has(input:checked) {
+    background-color: var(--cherry);
+    color: var(--page);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .show-source-translation-buttons input[type="radio"] {
+    background-color: var(--page);
+    border-color: var(--secondary);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .show-source-translation-buttons input[type="radio"]:checked::before {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .layout-button input {
+    background-color: var(--secondary);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .layout-button input:checked {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .text-menu-border {
+    background-color: var(--rule);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .toggle-switch-inner::before {
+    background-color: var(--cherry);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .toggle-switch-inner::after {
+    background-color: var(--panel);
+  }
+  :root:not([data-mode="dark"]) .texts-properties-menu .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner::after {
+    background-color: var(--panel);
+  }
+}
+
+/* ================================================================
+   CATEGORY + BOOK PAGE DARK LEAKS — the category title, the
+   language-toggle glyph, the Start Reading button, and the book
+   page's remaining dark-grey labels (2026-11-11, owner's field
+   report 21:58 on /texts/Mussar; theme 20261111.24)
+   ----------------------------------------------------------------
+   Census first (headless Chromium at the origin, emulated dark,
+   EN + HE, desktop + mobile — data/catcontrast_probe.mjs):
+
+   - Category title: upstream s2.css carries a MORE specific
+     rule than the one the static-pages section answered:
+     .readerNavMenu.readerNavCategoryMenu .navTitle h1
+     { color: #000 } (0,3,1) beats both upstream's own
+     .readerNavMenu h1 (var(--dark-grey)) and this sheet's
+     .readerNavMenu h1 { color: var(--ink) } (0,1,1). Measured:
+     the h1 and its contentSpan compute to rgb(0, 0, 0) —
+     1.17:1 on the dark ground (light: black on cream, 19.11:1,
+     correct, and left byte-identical). /texts/Mussar and
+     /texts/Kabbalah identical, EN + HE, both widths.
+   - "The alef in the box": the .languageToggle in .navTitle
+     (category pages) and .tocTitle (book page) is a 32px box
+     (upstream border #ccc) holding an <img> of aleph.svg /
+     aye.svg — black glyph artwork at opacity 0.4, no filter.
+     A black glyph at 40% on the dark ground is effectively
+     invisible; CSS colour cannot reach an <img>'s artwork.
+     The book page's box border was already painted
+     var(--secondary) by the book-page section above; the
+     category page's box still computed to #ccc, and NEITHER
+     page's glyph was treated.
+   - Start Reading: the book page's read action is upstream's
+     older .button component (a.button.small.readButton), NOT
+     the .sefaria-common-button the chrome sweep painted, so it
+     kept .button's background: var(--sefaria-blue) — measured
+     rgb(30, 24, 93) (the root sweep's nudge of the navy) with
+     white text in BOTH schemes.
+   - Same-family remainders the sweep measured on the book page
+     in dark (named in the chrome sweep's remainder list):
+     the category crumb .tocCategory computes to
+     var(--medium-grey) #7C6F62, 3.68:1; the INACTIVE
+     Contents/Versions tab (.tab-list :not(.active) .tab)
+     computes to var(--dark-grey), 3.21:1 (the active tab was
+     painted --ink by the book-page section); the TOC's
+     .specialNavSectionHeader ("Chapter") computes to
+     var(--dark-grey), 3.21:1.
+
+   Treatment:
+   - Start Reading takes the house primary treatment in both
+     schemes, exactly as the chrome sweep's primary buttons
+     (--cherry ground, --page text): it is the palette defect
+     the owner named, not a contrast failure (15.63:1 before).
+   - Every text/glyph repair is DARK-KEYED ONLY, in this
+     theme's dual keying ([data-mode="dark"], then the
+     prefers-color-scheme block gated on
+     :root:not([data-mode="light"])), so light mode stays
+     byte-identical: the title takes --ink (14.82:1 on the
+     dark ground); the secondary labels take --secondary
+     (8.66:1 on the dark ground), keeping the active tab's
+     --ink visibly primary; the category page's toggle box
+     takes the --secondary border the book page already has.
+   - The toggle glyph: filter: invert(1) turns the black
+     artwork white; opacity raised 0.4 -> 0.75 in dark so the
+     inverted glyph composites to a clearly readable tone
+     (~9:1 against the dark ground) instead of upstream's
+     deliberately faint 40%.
+   No !important: the mode-key prefixes plus the component
+   scopes out-specify every upstream winner named above, and
+   this sheet loads last.
+   ================================================================ */
+
+/* Start Reading / Continue Reading — house primary treatment,
+   both schemes (see the chrome sweep's primary buttons). */
+.bookPage .readButton {
+  background: var(--cherry);
+  color: var(--page);
+}
+.bookPage .readButton:hover {
+  color: var(--page);
+}
+
+/* --- Dark: explicit [data-mode="dark"] --- */
+[data-mode="dark"] .readerNavMenu.readerNavCategoryMenu .navTitle h1 {
+  color: var(--ink);
+}
+[data-mode="dark"] .readerNavMenu .navTitle .languageToggle {
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+[data-mode="dark"] .readerNavMenu .navTitle .languageToggle img,
+[data-mode="dark"] .bookPage .tocTitle .languageToggle img {
+  filter: invert(1);
+  opacity: 0.75;
+}
+[data-mode="dark"] .bookPage .tocCategory {
+  color: var(--secondary);
+}
+[data-mode="dark"] .bookPage .tab-view .tab-list :not(.active) .tab {
+  color: var(--secondary);
+}
+[data-mode="dark"] .bookPage .textTableOfContents .specialNavSectionHeader {
+  color: var(--secondary);
+}
+
+/* --- Dark: OS preference, no explicit light choice --- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .readerNavMenu.readerNavCategoryMenu .navTitle h1 {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .readerNavMenu .navTitle .languageToggle {
+    border-color: var(--secondary);
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .readerNavMenu .navTitle .languageToggle img,
+  :root:not([data-mode="light"]) .bookPage .tocTitle .languageToggle img {
+    filter: invert(1);
+    opacity: 0.75;
+  }
+  :root:not([data-mode="light"]) .bookPage .tocCategory {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .bookPage .tab-view .tab-list :not(.active) .tab {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .bookPage .textTableOfContents .specialNavSectionHeader {
+    color: var(--secondary);
+  }
+}
+
+/* ============================================================
+   Display-mode toggle — System / Light / Dark (2026-11-11,
+   owner's instruction; supersedes the v1 OS-only ruling).
+   The control itself is rendered by overrides/DropdownMenu.jsx
+   (desktop header dropdowns, riding the language toggle) and by
+   static/otzar/load-otzar-css.js (mobile slide-out menu row). It reuses
+   upstream's own menu classes (.languageHeader +
+   .dropdownLanguageToggle / .mobileInterfaceLanguageToggle); the
+   rules below only give the three mode options the same treatment
+   upstream gives the language links in each context, copied from
+   s2.css's declarations for .englishLanguageLink/.hebrewLanguageLink
+   so the row reads as a native part of the menu. Mode keying is
+   the theme's usual dual keying; these rules are scheme-neutral
+   (they use the same variables upstream's menu rules use, which
+   the chrome sweep already paints in both schemes).
+   ============================================================ */
+
+/* Desktop, globe menu: the options are full-width rows like the
+   language links, with upstream's FontAwesome check on the active
+   one and the same indent on the others. */
+.globeLanguageToggle .otzarModeOption {
+  display: flex;
+  text-decoration: none;
+  font-style: normal;
+  font-weight: normal;
+  font-size: 16px;
+  line-height: 23px;
+  color: var(--black);
+  padding: 5px;
+  direction: ltr;
+}
+.interface-hebrew .globeLanguageToggle .otzarModeOption {
+  direction: rtl;
+}
+.globeLanguageToggle .otzarModeOption:hover {
+  background-color: var(--lighter-grey);
+}
+.globeLanguageToggle .otzarModeOption::before {
+  content: "";
+  font-family: FontAwesome;
+  color: var(--dark-grey);
+  font-weight: normal;
+  font-size: 13px;
+  font-style: normal;
+  padding: 0 15px;
+}
+.globeLanguageToggle .otzarModeOption.active::before {
+  content: "\f00c";
+  padding: 0 8px;
+}
+
+/* Desktop, account dropdowns: the options sit in one row like the
+   language links there; the non-active ones take the same grey
+   upstream gives the non-current language in that context. The
+   context class is '.dropdownLinks-options' — the wrapper
+   Header.jsx puts around both account dropdowns' contents. (The
+   first version of these rules was keyed to
+   '.interfaceLinks-options', which never wraps this control, so
+   the row rendered with no option styling and no separators and
+   read "SystemLightDark" — owner report 2026-11-11 23:03.) */
+.dropdownLinks-options:not(.globeLanguageToggle) .otzarModeOption {
+  color: var(--black);
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.dropdownLinks-options:not(.globeLanguageToggle)
+  .otzarModeOption:not(.active) {
+  color: #666666;
+}
+
+/* The bullet between the options in that row, spacing copied from
+   upstream's own language-row bullet (s2.css
+   .englishLanguageButton::after { content: "•"; padding: 6px } —
+   upstream hangs it on a wrapper span our control doesn't have,
+   so the control renders a real span instead, as the mobile row
+   does). In the globe menu the options stack as rows; no
+   separator shows there. */
+.dropdownLinks-options:not(.globeLanguageToggle) .otzarModeSeparator {
+  padding: 6px;
+}
+.globeLanguageToggle .otzarModeSeparator {
+  display: none;
+}
+
+/* Mobile slide-out menu: the row itself carries upstream's
+   .mobileInterfaceLanguageToggle styling (block, padding, colour,
+   'inactive' greying) via the class the loader script gives it;
+   only the icon needs the metrics of the <img> icons upstream
+   rows use, and the options a pointer cursor. */
+.mobileNavMenu .otzarModeRow .otzarModeIcon {
+  margin-inline-end: 15px;
+  width: 16px;
+  font-size: 16px;
+  text-align: center;
+  position: relative;
+  top: 3px;
+}
+.mobileNavMenu .otzarModeRow a {
+  cursor: pointer;
+}
+
+/* ================================================================
+   Reader "About this Text" panel (AboutBox) — dark leaks
+   (2026-11-11, theme 20261111.26).
+
+   OWNER'S FIELD REPORT (22:24): "About this text still has black
+   text and white backgrounds in dark mode." The book pages'
+   sidebar About module and the /about page census CLEAN at the
+   origin (module text --ink at 11.39:1 on --panel, no near-white
+   surface anywhere on either page, EN + HE, desktop + mobile) —
+   the leak is the READER's About view: the connections panel's
+   AboutBox (section.aboutBox, opened from the "About this Text"
+   tools button), a surface no earlier pass censused. Measured
+   before values, dark, panel ground var(--panel) #3A2A18, both
+   books, EN + HE, desktop + mobile (data/reader_about_probe.mjs):
+
+   - Literal black text: .aboutBox .aboutTitle carries
+     color: #000000 (s2.css) — the book title at 1.52:1;
+     .aboutBox .aboutAuthor .authorName carries color: black —
+     the author name at 1.52:1; .versionBlock .versionTitle
+     carries color: #000 — every version title link ("Torat
+     Emet", "OpenSefer Translation") at 1.52:1.
+   - var(--dark-grey) text (nudged rgb(114, 102, 90), 2.47:1 on
+     the panel): the section headings (.aboutBox .aboutHeader —
+     "About This Text", "Current Version", "Current
+     Translation"), the category line (.tocCategory), the author
+     label (.aboutAuthor), the description (.aboutDesc), and the
+     whole VersionBlock details block (.versionDetails — Source /
+     License / Digitization labels and their links), whose
+     .versionDetailsLink anchors inherit the same grey.
+   - var(--medium-grey): .aboutBox .aboutComposed.
+   - The Download module inside the box is a .navSidebarModule,
+     whose own color upstream is var(--dark-grey) — its "Download
+     Text" heading measured 2.47:1. (The book page's copy of this
+     module is painted via .readerNavMenu; the reader panel is
+     not a .readerNavMenu, so nothing reached it here.)
+   - White backgrounds: the Download module's two dropdown
+     triggers (.dropdown .dropdownMain — background: white
+     upstream, text var(--dark-grey)) are literal white slabs in
+     dark, and the disabled Download button (a.button.disabled,
+     var(--lightest-grey) nudged #FBFAFA) is a near-white bar.
+     The book-page section painted this same component family
+     scoped to .bookPage; the About box lives in
+     .connectionsPanel, outside that scope.
+
+   TREATMENT. One section, scoped to .aboutBox, DARK-KEYED ONLY
+   in the theme's dual keying ([data-mode="dark"], then the
+   prefers-color-scheme block gated on
+   :root:not([data-mode="light"])): in light mode every one of
+   these elements already passes (measured: --dark-grey text
+   4.53:1 on the light panel, black titles 17.03:1, the white
+   dropdowns correct), so light stays byte-identical. Token
+   choices follow the house treatments already in force on the
+   same components elsewhere: headings and titles --ink
+   (11.39:1 on the dark panel); labels, the category line, and
+   the details block --secondary (6.76:1); true links --cherry
+   (4.68:1 on the panel, the sidebar author link's pairing);
+   the dropdowns and the disabled Download button take the
+   book page's control treatment (var(--page) ground, --ink /
+   --secondary text, 1px var(--rule) border). The Download
+   button's READY state (var(--sefaria-blue)) is deliberately
+   NOT touched — it is the palette remainder already named to
+   the owner with the book page's copy, awaiting his word.
+   No !important: the mode-key prefixes plus the .aboutBox
+   scope out-specify every upstream winner named above, and
+   this sheet loads last.
+   ================================================================ */
+
+/* --- Dark: explicit [data-mode="dark"] --- */
+[data-mode="dark"] .aboutBox .aboutHeader {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .aboutTitle {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .tocCategory {
+  color: var(--secondary);
+}
+[data-mode="dark"] .aboutBox .aboutSubtitle {
+  color: var(--secondary);
+}
+[data-mode="dark"] .aboutBox .aboutAuthor {
+  color: var(--secondary);
+}
+[data-mode="dark"] .aboutBox .aboutAuthor .authorName,
+[data-mode="dark"] .aboutBox .aboutAuthor .authorName a {
+  color: var(--cherry);
+}
+[data-mode="dark"] .aboutBox .aboutDesc {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .aboutComposed {
+  color: var(--secondary);
+}
+[data-mode="dark"] .aboutBox .navSidebarModule {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .versionBlock .versionTitle,
+[data-mode="dark"] .aboutBox .versionBlock .versionTitle a {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .versionBlock .versionDetails {
+  color: var(--secondary);
+}
+[data-mode="dark"] .aboutBox .versionBlock .versionDetails .versionDetailsLink {
+  color: var(--cherry);
+}
+[data-mode="dark"] .aboutBox .dropdown .dropdownMain {
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+[data-mode="dark"] .aboutBox .dropdown .dropdownMain.selected {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .dropdown .dropdownListBox,
+[data-mode="dark"] .aboutBox .dropdown .dropdownList {
+  background: var(--page);
+}
+[data-mode="dark"] .aboutBox .dropdown .dropdownList .dropdownOption {
+  color: var(--ink);
+}
+[data-mode="dark"] .aboutBox .downloadTextModule .button.disabled {
+  background-color: var(--page);
+  color: var(--secondary);
+  border: 1px solid var(--rule);
+}
+
+/* --- Dark: OS preference, no explicit light choice --- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .aboutBox .aboutHeader {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutTitle {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .tocCategory {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutSubtitle {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutAuthor {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutAuthor .authorName,
+  :root:not([data-mode="light"]) .aboutBox .aboutAuthor .authorName a {
+    color: var(--cherry);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutDesc {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .aboutComposed {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .aboutBox .navSidebarModule {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .versionBlock .versionTitle,
+  :root:not([data-mode="light"]) .aboutBox .versionBlock .versionTitle a {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .versionBlock .versionDetails {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .aboutBox .versionBlock .versionDetails .versionDetailsLink {
+    color: var(--cherry);
+  }
+  :root:not([data-mode="light"]) .aboutBox .dropdown .dropdownMain {
+    background: var(--page);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+  }
+  :root:not([data-mode="light"]) .aboutBox .dropdown .dropdownMain.selected {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .dropdown .dropdownListBox,
+  :root:not([data-mode="light"]) .aboutBox .dropdown .dropdownList {
+    background: var(--page);
+  }
+  :root:not([data-mode="light"]) .aboutBox .dropdown .dropdownList .dropdownOption {
+    color: var(--ink);
+  }
+  :root:not([data-mode="light"]) .aboutBox .downloadTextModule .button.disabled {
+    background-color: var(--page);
+    color: var(--secondary);
+    border: 1px solid var(--rule);
+  }
+}
+
+/* Social sign-in removed (Addendum 46, owner decision 2026-11-11):
+   no social provider is configured on this deployment — both SSO
+   web client ids are empty in local_settings, which by upstream's
+   own gating keeps the provider buttons out of the auth views
+   entirely. Two things the gating cannot remove on its own:
+   ChooseView renders its "or" divider and the SSO group container
+   unconditionally, so with no buttons they would sit empty above
+   the email button — hide both, leaving the auth card email-only
+   with no orphaned separator. The Apple rules are belt-and-braces
+   against a stale cached bundle still rendering the button (every
+   live render site gates on the id; these match the button by its
+   data-provider in the two components that render it). */
+.sefaria-auth-card--choose .sefaria-auth-sso-group,
+.sefaria-auth-card--choose .sefaria-divider {
+  display: none;
+}
+.sefaria-auth-choose [data-provider="apple"],
+.sefaria-signup-options [data-provider="apple"] {
+  display: none;
+}
+
+/* Remaining upstream-blue buttons (2026-11-12, theme 20261111.30;
+   owner's report 23:30: "still some Blue buttons, Browse library,
+   check login screen, signup's continue with email"). A census of
+   every button-like element on every surface (desktop + mobile,
+   EN + HE, light + dark) found exactly four blue stragglers, each
+   missed by the earlier passes for a specific reason:
+   - The auth flow's primary (button.sefaria-common-button
+     .auth-primary — "Continue with Email" on both /login and
+     /register, then the "Log in" / "Create Account" submits):
+     common-component.css paints the .auth-primary variant
+     var(--sefaria-blue) at (0,2,1), one class above the chrome
+     sweep's (0,1,1) primary rule (Addendum 24), so the plain
+     Sign Up buttons took the paint and this variant did not.
+   - The no-results search CTA (a.noSearchResults-cta, the
+     "Browse Library" button on empty search results, all four
+     result modes): s2.css paints it var(--sefaria-blue) under
+     its own class; no theme rule named it.
+   - The topics landing page's "Read the Portion"
+     (a.button.small.blue): the .button family's explicit blue
+     variant; the theme had painted .button only inside page
+     scopes (.bookPage, account settings).
+   - The topics landing page's newsletter Sign Up (a bare
+     <button> in .topic-landing-newsletter-input-row): s2.css
+     paints the row's input and button white with --sefaria-blue
+     text — a white slab with blue text in BOTH schemes; the
+     paired input takes the chrome sweep's newsletter-input
+     treatment (--page / --ink / --rule).
+   House treatment throughout: --cherry ground, --page text,
+   hover included — the Start Reading precedent (Addendum 37).
+   The Apple/Google provider buttons are untouched (they are
+   gated off entirely on this deployment, Addendum 45). */
+.sefaria-auth-page button.sefaria-common-button.auth-primary,
+.sefaria-auth-page a.sefaria-common-button.auth-primary {
+  background: var(--cherry);
+  color: var(--page);
+}
+.sefaria-auth-page button.sefaria-common-button.auth-primary *,
+.sefaria-auth-page a.sefaria-common-button.auth-primary * {
+  color: var(--page);
+}
+.sefaria-auth-page button.sefaria-common-button.auth-primary:hover,
+.sefaria-auth-page a.sefaria-common-button.auth-primary:hover {
+  background: var(--cherry);
+  color: var(--page);
+}
+.noSearchResults-cta {
+  background: var(--cherry);
+  color: var(--page);
+}
+.noSearchResults-cta:hover {
+  background: var(--cherry);
+  color: var(--page);
+}
+a.button.blue {
+  background: var(--cherry);
+  color: var(--page);
+}
+a.button.blue:hover {
+  background: var(--cherry);
+  color: var(--page);
+}
+.topic-landing-newsletter-wrapper .topic-landing-newsletter .topic-landing-newsletter-input-row button {
+  background: var(--cherry);
+  color: var(--page);
+}
+.topic-landing-newsletter-wrapper .topic-landing-newsletter .topic-landing-newsletter-input-row button:hover {
+  background: var(--cherry);
+  color: var(--page);
+}
+.topic-landing-newsletter-wrapper .topic-landing-newsletter .topic-landing-newsletter-input-row input {
+  background: var(--page);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+/* Same pass, found by the verification sweep's any-element scan:
+   the topics newsletter SECTION itself (.topic-landing-newsletter)
+   is an upstream-blue slab in both schemes — the button above sat
+   on it. It takes the panel token; its text already computes to
+   --ink in both schemes. */
+.topic-landing-newsletter {
+  background: var(--panel);
+}
+/* Same section: upstream paints the newsletter heading white
+   (.topic-landing-newsletter-text) for the blue slab — on the
+   light panel that is white-on-cream, so the heading takes
+   --ink in both schemes. */
+.topic-landing-newsletter h3.topic-landing-newsletter-text {
+  color: var(--ink);
+}
+
+/* Topics search tab hidden (2026-11-12, theme 20261111.33; owner
+   direction 2026-11-11 23:08). This instance's topics tree is
+   empty by design — no subject topics exist and none are pooled —
+   so the search page's Topics result type can only ever return
+   nothing (the entity search behind it now answers a valid empty
+   result; see LIVE-VERIFICATION.md, the entity-search addendum).
+   The hide is presentational only: no data, no route, and the
+   /topics page itself are untouched, and deleting this section
+   restores the tab exactly. Desktop tabs are keyed by
+   data-tab-index (Topics is index 3 in upstream's ENTITY_TABS
+   order: Sources, Books, Authors, Topics); the mobile tab
+   buttons carry no per-tab attribute, so the mobile rule is
+   positional — re-check both on a pin upgrade, where the tab
+   order is upstream's to change. A ?tab=topics deep link still
+   renders the (empty) topics panel; only the entry point is
+   hidden. The header autocomplete needs no rule: its Topics
+   group is data-driven and no subject topic is pooled, so it
+   cannot appear. */
+.searchContent [data-tab-index="3"] {
+  display: none;
+}
+.searchContent .searchTabsMobileWeb-tab:nth-of-type(4) {
+  display: none;
+}
+
+/* Display-mode parity pass (2026-11-12, theme 20261111.35; owner
+   report 2026-11-12 07:41, phone in dark mode: "system mode is
+   dark mode and dark mode is darker mode", a light "Recently
+   Viewed" band in the dark sidebar, and the header language
+   toggle's alef dark-on-dark). A full four-state census at origin
+   (System/forced Light/forced Dark x OS light/dark x desktop/
+   mobile x EN/HE, every element's computed background + colour —
+   see LIVE-VERIFICATION.md, the display-mode parity addendum)
+   found the theme's dual keying complete: System-dark already
+   computes identically to forced Dark on every element. The
+   three repairs below are what the census did prove:
+
+   1. color-scheme was never declared. It is the one scheme
+      signal browsers (Android Chrome / WebView auto-dark in
+      particular) use to decide whether to apply their OWN
+      darkening pass on top of an authored theme; undeclared, the
+      device is free to second-guess the page differently per
+      state. It is now keyed exactly like the theme itself:
+      light by default, dark under BOTH dark keys. Palette values
+      unchanged; light rendering unchanged (light was already the
+      UA default for this page).
+
+   2. The Recently Viewed band. Upstream s2.css paints
+      .singlePanel.recentlyViewed with var(--lightest-grey), and
+      the root sweep above sets that variable to #FBFAFA
+      UNCONDITIONALLY (it is an upstream variable, not one of the
+      theme's scheme-keyed tokens), so in the singlePanel layout
+      (the true mobile render) the band stayed near-white in dark
+      while the theme painted its heading --ink cream on top:
+      ~1.1:1, invisible. In dark the band now takes the panel
+      token its sibling modules sit on; its heading already takes
+      --ink via .readerNavMenu h1 (11.39:1 on the panel), its
+      links already take --cherry (4.68:1), its header divider
+      takes --rule, and the History meta text — upstream
+      var(--medium-grey), 2.9:1 on the panel — takes --secondary
+      (6.6:1). Light untouched: the band rule is dark-keyed only.
+
+   3. The header language toggle. Addendum 37 inverted the
+      navTitle and tocTitle copies of .languageToggle img in dark;
+      the HEADER copy (inside .headerInner, wrapped in
+      .mobileHeaderLanguageToggle on mobile) was not covered and
+      computed filter:none at opacity 0.4 — the dark alef glyph on
+      the dark page-coloured header bar. It now takes the same
+      treatment, scoped to the header copy: --secondary box border
+      and the inverted glyph at 0.75. */
+:root {
+  color-scheme: light;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    color-scheme: dark;
+  }
+}
+[data-mode="dark"] .singlePanel .recentlyViewed {
+  background-color: var(--panel);
+}
+[data-mode="dark"] .singlePanel .recentlyViewed #header {
+  border-bottom-color: var(--rule);
+}
+[data-mode="dark"] .recentlyViewed #header #history,
+[data-mode="dark"] .recentlyViewed #header #history span {
+  color: var(--secondary);
+}
+[data-mode="dark"] .header .languageToggle {
+  border-color: var(--secondary);
+}
+[data-mode="dark"] .header .languageToggle img {
+  filter: invert(1);
+  opacity: 0.75;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .singlePanel .recentlyViewed {
+    background-color: var(--panel);
+  }
+  :root:not([data-mode="light"]) .singlePanel .recentlyViewed #header {
+    border-bottom-color: var(--rule);
+  }
+  :root:not([data-mode="light"]) .recentlyViewed #header #history,
+  :root:not([data-mode="light"]) .recentlyViewed #header #history span {
+    color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .header .languageToggle {
+    border-color: var(--secondary);
+  }
+  :root:not([data-mode="light"]) .header .languageToggle img {
+    filter: invert(1);
+    opacity: 0.75;
+  }
+}
+
+/* Library Assistant widget (lc-chatbot) — the widget is a shadow-DOM
+ * custom element whose colours all flow from CSS custom properties
+ * defined on its :host (upstream LCChatbot.svelte token block).
+ * Document rules on the host element override those :host defaults, so
+ * the site theme drives the whole widget from here; the only widget-
+ * source change is the tokenization patch recorded in
+ * LIVE-VERIFICATION.md (hardcoded literals — the icon-img filter, the
+ * failed-message background, trail/history/modal greys — now read
+ * --lc-* tokens, and the primary buttons read --lc-on-primary).
+ * Values ride this file's own mode-keyed tokens (--cherry / --page /
+ * --panel / --ink / --secondary / --rule), so the widget follows the
+ * SITE's display mode exactly as the rest of the page does: the base
+ * block below is scheme-independent because the tokens it references
+ * are already keyed on :root; the dark block (and its media twin)
+ * only overrides what the tokens cannot express — hover steps, the
+ * error pair, the disabled pair, and the icon filter, which must
+ * produce the dark secondary tone from the black source glyphs.
+ * Accent treatment mirrors the header Library Assistant pill above:
+ * cherry ground, --page text (white on the lifted cherry is ~3:1). */
+lc-chatbot {
+  color: var(--ink);
+  --lc-bg: var(--page);
+  --lc-body-bg: var(--page);
+  --lc-bg-secondary: var(--panel);
+  --lc-bg-tertiary: var(--panel);
+  --lc-bg-hover: var(--panel);
+  --lc-text: var(--ink);
+  --semantic-text-primary: var(--ink);
+  --lc-text-secondary: var(--secondary);
+  --semantic-text-secondary: var(--secondary);
+  --lc-text-muted: var(--secondary);
+  --semantic-text-muted: var(--secondary);
+  --lc-border: var(--rule);
+  --lc-border-strong: var(--deepoak);
+  --lc-user-bg: var(--cherry);
+  --lc-user-text: var(--page);
+  --brand-sefaria-blue: var(--cherry);
+  --semantic-action-primary: var(--cherry);
+  --semantic-text-link: var(--cherry);
+  --lc-primary: var(--cherry);
+  --lc-sefaria-blue: var(--cherry);
+  --lc-primary-hover: #74352A;
+  /* Icon tones: a step deeper than --secondary in light so glyphs on
+     --panel still clear 4.5:1 (the secondary tone itself is 4.41 there);
+     the dark blocks restore --secondary (6.66:1 on the dark panel). */
+  --lc-icon-primary: #6E5A3E;
+  --lc-icon-muted: #6E5A3E;
+  --functional-icon-icon-primary: #6E5A3E;
+  --semantic-icon-muted: #6E5A3E;
+  --core-blue-tbr-100: var(--panel);
+  --core-blue-tbr-200: var(--panel);
+  --core-neutral-gray-200: var(--panel);
+  --lc-topics-bg: var(--panel);
+  --lc-on-primary: var(--page);
+  --lc-submit-white: var(--page);
+  --mussar-purple: var(--cherry);
+  --mussar-purple-hover: #74352A;
+  --lc-error-bg: #FEF2F2;
+}
+[data-mode="dark"] lc-chatbot {
+  --lc-primary-hover: #DE937B;
+  --lc-bg-hover: var(--frame);
+  --lc-icon-primary: var(--secondary);
+  --lc-icon-muted: var(--secondary);
+  --functional-icon-icon-primary: var(--secondary);
+  --semantic-icon-muted: var(--secondary);
+  --lc-icon-filter: brightness(0) saturate(100%) invert(74%) sepia(22%) saturate(420%) hue-rotate(353deg) brightness(96%) contrast(89%);
+  --lc-error: #EE9A85;
+  --lc-danger: #EE9A85;
+  --lc-danger-hover: #F2B3A2;
+  --lc-error-bg: #46221B;
+  --lc-disabled-button: var(--rule);
+  --lc-disabled-text: var(--secondary);
+  --mussar-purple-hover: #E0987F;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) lc-chatbot {
+    --lc-primary-hover: #DE937B;
+  --lc-bg-hover: var(--frame);
+    --lc-icon-primary: var(--secondary);
+    --lc-icon-muted: var(--secondary);
+    --functional-icon-icon-primary: var(--secondary);
+    --semantic-icon-muted: var(--secondary);
+    --lc-icon-filter: brightness(0) saturate(100%) invert(74%) sepia(22%) saturate(420%) hue-rotate(353deg) brightness(96%) contrast(89%);
+    --lc-error: #EE9A85;
+    --lc-danger: #EE9A85;
+    --lc-danger-hover: #F2B3A2;
+    --lc-error-bg: #46221B;
+    --lc-disabled-button: var(--rule);
+    --lc-disabled-text: var(--secondary);
+    --mussar-purple-hover: #E0987F;
+  }
+}
+
+/* Docked mode in the single-panel shell (Addendum 66). Upstream's docked
+ * column is position:static inside #main, which stays in view only in the
+ * multi-panel shell, where #main is the fixed viewport band. In the
+ * single-panel shell the document itself scrolls, so the static column
+ * lands at document top — above the viewport of a reader scrolled deep
+ * into a sefer (measured: panel viewport top −1478 at scrollY 1538).
+ * The widget's docked geometry is token-driven (OTZAR LOCAL PATCH in
+ * LCChatbot.svelte, Addendum 66); the tokens below — set only under
+ * .singlePanel — switch the docked column to a viewport-fixed column
+ * inset below the global header by the widget's own
+ * --lc-docked-top-offset and ending 24px above the viewport bottom
+ * (the widget's floating inset). Multi-panel is untouched: no tokens
+ * are set there, and the widget's fallbacks are upstream's exact
+ * values. The host-height token stops the empty host box from holding
+ * document height while the column is out of flow. */
+.readerApp.singlePanel lc-chatbot {
+  --lc-docked-position: fixed;
+  --lc-docked-top: var(--lc-docked-top-offset);
+  --lc-docked-margin-top: 0px;
+  --lc-docked-height: calc(100% - var(--lc-docked-top-offset) - 24px);
+  --lc-docked-host-height: auto;
+}
+
+/* ================================================================
+ * DE-SEFARIA SHAPE PASS — Tier 1, items 1–3 (2026-11-13, theme
+ * 20261113.1; owner instruction 2026-11-13 "Go ahead with 1,2,3";
+ * LIVE-VERIFICATION.md Addendum 70).
+ *
+ * Item 1 — TYPE. The root sweep recoloured upstream's variables
+ * but left the font stacks untouched (its inventory table marks
+ * the four font variables "NON-COLOUR — inventoried, left
+ * untouched"), so the chrome still spoke Roboto / Heebo. The
+ * assignment below uses the same mechanism as that sweep —
+ * upstream's own variables, set in the two places upstream sets
+ * them: :root (static/css/fonts.css) and
+ * [data-active-module="library"] (css/themes/library-theme.css,
+ * the scope the serif pair already uses in the Fonts section
+ * above). Font variables are scheme-keyed nowhere, so one
+ * unkeyed assignment holds in both schemes. The secondary pair
+ * is included because it feeds visible chrome: fonts.css maps
+ * .info-text's --english-font / --hebrew-font to it. The serif
+ * pair — the reading text — is NOT touched; it is already ours.
+ * No font sizes or line-heights change anywhere in this section.
+ * ================================================================ */
+:root,
+[data-active-module="library"] {
+  --english-sans-serif-font-family: "Frank Ruhl Libre", Georgia, serif;
+  --hebrew-sans-serif-font-family: "Frank Ruhl Libre", "EB Garamond", serif;
+  --english-secondary-font-family: "Frank Ruhl Libre", Georgia, serif;
+  --hebrew-secondary-font-family: "Frank Ruhl Libre", "EB Garamond", serif;
+}
+
+/* ================================================================
+ * Item 2 — SHAPE. Squared corners and no floating-card shadows
+ * on the UI chrome: buttons, inputs, menus, dropdowns, panels,
+ * dialogs, the search boxes, cards. Every selector below mirrors
+ * the upstream selector that sets the value (same specificity;
+ * this file loads last, so source order wins). All colour comes
+ * from the locked tokens — the only declarations here are
+ * border-radius, box-shadow, and hairline borders in --rule.
+ *
+ * Deliberate exclusions — functional circles, not card chrome:
+ * radio inputs and toggle switches (20px / 9999px tracks), the
+ * search toggle (.searchToggle__), avatars and profile images
+ * (.img-circle, .default-profile-img), dot indicators
+ * (.highlightDot, .dropdownDot), loading spinners (50%), the
+ * search-result icon circle, and count badges. The sheets
+ * editor's internals and admin/mod tooling keep their upstream
+ * shapes, as in every earlier pass. Inset field shadows inside
+ * the sheets editor are wells, not float shadows, and stay.
+ * ================================================================ */
+button.sefaria-common-button,
+a.sefaria-common-button,
+button.sefaria-common-button.auth-primary,
+a.sefaria-common-button.auth-primary,
+.sefaria-input-control,
+.button,
+.button.extraSmall,
+#accountSettingsPage .headerWithButtons .button.small,
+.staticPage .simpleButtonWrapper .button.rounded,
+.btn, .btn-sm, .btn-xs,
+.header .accountLinks.anon a:nth-last-child(2),
+.header .searchBox,
+.sidebarSearch .searchBox,
+.searchFilters .searchBox,
+.searchPageSearchBar,
+.dictionarySearchBox,
+.header .headerDropdownMenu .dropdownLinks-menu,
+.sheetsInPanel .headerDropdownMenu .dropdownLinks-menu,
+.autocomplete-dropdown,
+.dropdown-option-list,
+.dropdown-button.buttonStyle,
+.searchSortDropdown,
+.langSelectPopover,
+.texts-properties-menu,
+.floating-ui-popover,
+.floating-ui-popover-content,
+.dialogModal .modal-content,
+.s2Modal,
+.sefaria-auth-card,
+.sefaria-provider-button,
+.cookiesNotification,
+.searchFilterBoxes .type-button,
+.searchAutocorrectBanner,
+.filterable-list .filter-bar-new .filter-input,
+.collectionsWidget,
+.versionsBox a.selectButton:not(.version-with-preview-title-line .selectButton),
+.version-block-with-preview-details,
+.bookPage .versionBlock .versionBlockHeading .versionLanguage,
+.hoverMenu,
+.navTitle .languageToggle,
+.tocTitle .languageToggle,
+.header .languageToggle,
+h1 .languageToggle,
+.ai-info-messages-box,
+.newsletterInput#email-input,
+.navSidebarModule.wide,
+.resourcesLink,
+.connectionsPanel textarea.feedbackText,
+.feedbackOverlay textarea,
+body .ui-autocomplete.dictionary-toc-autocomplete,
+.siteWideBanner .siteWideBannerContent,
+select {
+  border-radius: 2px;
+}
+/* Stacked option groups whose corner rounding lives on the first
+ * and last child rather than the container (mirrors upstream). */
+.langSelectPopover .radioChoice:nth-of-type(1) {
+  border-radius: 2px 2px 0 0;
+}
+.langSelectPopover .radioChoice:nth-of-type(3) {
+  border-radius: 0 0 2px 2px;
+}
+.show-source-translation-buttons > div:first-of-type {
+  border-radius: 2px 2px 0 0;
+}
+.show-source-translation-buttons > div:last-of-type {
+  border-radius: 0 0 2px 2px;
+}
+/* Shadows off the same chrome. */
+.btn, .btn-sm, .btn-xs,
+.headerInner.boxShadow,
+.dialogModal .modal-content,
+.ui-autocomplete,
+body .ui-autocomplete.dictionary-toc-autocomplete,
+.autocomplete-dropdown,
+.topic-landing-search-dropdown,
+.header .headerDropdownMenu .dropdownLinks-menu,
+.sheetsInPanel .headerDropdownMenu .dropdownLinks-menu,
+.langSelectPopover,
+.texts-properties-menu,
+.floating-ui-popover,
+.navSidebar .newsletterSignUpBox .newsletterInput,
+.ai-info-messages-box,
+.shareInputBox,
+.blockLink,
+.readerNavMenu .resourcesLink,
+.readerNavMenu .blockLink,
+.readerNavMenu .catLink,
+.readerNavMenu .navButton,
+.bookPage .refLink,
+.searchResultCard,
+.searchResultCard:hover,
+.searchResultCard.is-pressed,
+.searchLoadSkeleton-card,
+.topic-card-with-description .card,
+.toggleSet.blueStyle,
+.connectionsPanel textarea.noteText,
+.connectionsPanel textarea.feedbackText,
+.sideColumn textarea.feedbackText,
+.versionsBox a.selectButton:not(.version-with-preview-title-line .selectButton) {
+  box-shadow: none;
+}
+/* The floating menus that carried no border of their own get the
+ * hairline the shadow used to imply. All four are absolutely
+ * positioned overlays, so the border cannot shift page layout;
+ * the sheets-panel menu's existing border is recoloured, not
+ * duplicated. (.texts-properties-menu already carries a border,
+ * recoloured to --rule in the Addendum 19 section above.) */
+.header .headerDropdownMenu .dropdownLinks-menu,
+.sheetsInPanel .headerDropdownMenu .dropdownLinks-menu,
+.autocomplete-dropdown,
+.langSelectPopover,
+.floating-ui-popover {
+  border: 1px solid var(--rule);
+}
+
+/* ================================================================
+ * Item 3 — THE SHA'AR FRAME.
+ * (a) A double rule under the site header: .headerInner is the
+ * full-width 60px bar on every page (upstream header.css:
+ * position absolute, width 100%, box-sizing border-box), so the
+ * border sits inside the bar's own height — nothing moves. In
+ * the mobile reader the global header is not in the DOM at all
+ * (upstream's single-panel shell shows the reader's own controls
+ * bar, which already carries this theme's 2px ink rule from the
+ * Masthead section above); the double rule applies on every
+ * page and viewport where the site header exists.
+ * (b) The reader sheet framed with the same double rule.
+ * .textRange.basetext is box-sizing: border-box at width 100%
+ * upstream, so the border changes no outer geometry — the sheet
+ * keeps its exact width and position. But border-box cuts both
+ * ways: the 3px border would narrow the CONTENT box by 6px, and
+ * on the narrow mobile column that rewraps roughly a line in
+ * every third segment (measured: +968px on a 57,663px column).
+ * So wherever the sheet's text inset is set, the padding gives
+ * back exactly the border's 3px per side, keeping the content
+ * width — and the text's distance from the sheet's edge —
+ * identical to before:
+ *   - the Addendum 18 desktop inset: 72px of padding becomes
+ *     69px inside a 3px border (the rule above is not edited;
+ *     this later rule supersedes it — the geometry it produces,
+ *     a 72px inset with the number rail inside it, is unchanged);
+ *   - upstream's 30px base padding for the sheet becomes 27px;
+ *   - singlePanel (mobile), whose sheet padding is 0 and whose
+ *     inset lives on the inner .text at 34px, becomes 31px,
+ *     scoped under 731px where the 72px rule is off.
+ * With compensation, segment numbers return to their exact
+ * pre-frame positions relative to the sheet edge (desktop +26px,
+ * mobile −12px) and document height changes by the borders
+ * alone. Panel contexts that set their own sheet padding at
+ * higher specificity keep it; a line rewrap inside a scrolling
+ * side panel is the only uncompensated case.
+ * The sheet's drop shadow — this theme's own, from the Sheet
+ * section above — is removed per item 2; the double border is
+ * its separation now. 3px double renders as line / gap / line:
+ * two frame-coloured hairlines with a page-coloured gap, the
+ * title-page device. Both rules read the --frame token, so
+ * Lamplight follows with no scheme keying.
+ * ================================================================ */
+.headerInner {
+  border-bottom: 3px double var(--frame);
+}
+.textRange.basetext {
+  border: 3px double var(--frame);
+  box-shadow: none;
+}
+@media (min-width: 731px) {
+  .readerPanel .textRange.basetext {
+    padding: 0 69px;
+  }
+}
+.textRange.basetext {
+  padding: 0 27px;
+}
+@media (max-width: 730px) {
+  .singlePanel .basetext .text {
+    padding: 0 31px;
+  }
+}
+
+/* PDF-edition download block (2026-11-25) — placed by
+   static/otzar/pdf-link.js inside the book page's Download Text module,
+   under its Download button (fallback: the TOC tools row). The
+   button matches the theme's primary buttons (Continue Reading,
+   Sign Up): cherry ground with page-coloured text in both schemes
+   (the lifted dark cherry takes dark text, per the theme's own
+   primary-button pattern). The sidebar paints plain links cherry
+   (.readerNavMenu .navSidebar a:not(.button)), so the colour is
+   re-asserted below at matching specificity. */
+.otzarPdfBlock {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule, #cbbf9f);
+}
+.tocTools .otzarPdfBlock {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.otzarPdfLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--secondary, inherit);
+  margin-bottom: 8px;
+}
+.tocTools .otzarPdfLabel {
+  display: none;
+}
+.otzarPdfLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  background: var(--cherry);
+  color: var(--page);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.otzarPdfLink:hover {
+  text-decoration: none;
+  opacity: 0.88;
+}
+.readerNavMenu .navSidebar a.otzarPdfLink {
+  color: var(--page);
+}
+.tocTools .otzarPdfLink {
+  width: auto;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.otzarPdfBadge {
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.otzarPdfMeta {
+  margin-top: 7px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--secondary, inherit);
+}
+.tocTools .otzarPdfMeta {
+  display: none;
+}
+
+/* ================================================================
+ * PHASE 1 READER REDESIGN — LAYER ONLY (2026-11-25).
+ * Implements the Tomer Devorah reader mock (Oak & Cream, framed
+ * sheet, title-page chapter heading, boxed segment numbers,
+ * Hebrew‖English side by side, ruled segment separations) as a
+ * layer-only build. Everything below is CSS on upstream's
+ * existing DOM — no upstream file, default, or component is touched.
+ * Deliberately OUT (Phase 2, needs a patch decision): bilingual /
+ * side-by-side as the visitor default, persistent left/right
+ * sidebars, Notes/Compare components, inline Related Texts footer.
+ * Dark parity: every colour below reads a scheme-keyed token
+ * (--frame, --deepoak, --panel, --rule, --page, --cherry, --ink),
+ * whose Lamplight values are already defined in the token blocks at
+ * the top of this file for BOTH [data-mode="dark"] and the
+ * prefers-color-scheme / :root:not([data-mode="light"]) twin — so
+ * these rules are dual-mode by construction, with no scheme-specific
+ * declarations to keep in step (the Item 3 sha'ar frame precedent).
+ * ================================================================ */
+
+/* --- 1. Heavy folio frame ---------------------------------------
+ * The sha'ar section above gives the sheet a 3px double border.
+ * Phase 1 adds the mock's second frame line: a 1px deep-oak outline
+ * 5px OUTSIDE the border (painted on the oak .textColumn ground,
+ * so the sheet reads as double-framed, as on a sefer title page),
+ * and a hairline frame INSIDE the sheet via inset shadows (5px of
+ * page, then a 1px rule line), echoing the mock's inner border.
+ * Outline and inset shadow change no box geometry, so the sha'ar
+ * section's padding compensation and the segment rail positions
+ * are untouched. */
+.textRange.basetext {
+  outline: 1px solid var(--deepoak);
+  outline-offset: 5px;
+  box-shadow: inset 0 0 0 5px var(--page), inset 0 0 0 6px var(--rule);
+}
+
+/* --- 2. Title-page chapter heading ------------------------------
+ * The DOM offers exactly two title surfaces: .bookMetaDataBox .title
+ * (the book title at a book's opening) and .title .titleBox (the
+ * section title, e.g. "Chapter 1" — there is no per-chapter subtitle
+ * in the data, and CSS cannot invent one). Both are set as a sefer
+ * title page: large, centred, Frank Ruhl Libre, generous space
+ * above, and the cherry double rule already on .titleBox widened
+ * into a centred ornament by a matching double rule above it. */
+.bookMetaDataBox .title {
+  font-size: 40px;
+  line-height: 1.2;
+  text-align: center;
+  padding: 30px 20px 6px;
+}
+.textRange.basetext .title .titleBox {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 32px;
+  line-height: 1.25;
+  letter-spacing: .05em;
+  padding: 22px 20px 12px;
+  margin: 10px 30px 18px;
+  position: relative;
+}
+.textRange.basetext .title .titleBox::before {
+  content: "";
+  display: block;
+  width: 72px;
+  margin: 0 auto 14px;
+  border-top: 3px double var(--cherry);
+}
+
+/* --- 3. Boxed segment-number rail --------------------------------
+ * Upstream's .segmentNumber is a bare 30px number absolutely placed
+ * by JS (placeSegmentNumbers sets its top; this theme already moves
+ * it to left:-46px, inside the sheet's 72px inset). The box goes on
+ * .segmentNumberInner — the number's own inline-block span — so the
+ * JS-placed wrapper keeps its exact geometry and the box travels
+ * with the number in stacked, side-by-side, and single-language
+ * modes alike. Tan panel fill, deep-oak border, ink numeral: the
+ * mock's folio rail tab. */
+.readerPanel .segment .segmentNumber .segmentNumberInner {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 28px;
+  padding: 3px 2px;
+  background: var(--panel);
+  border: 1px solid var(--deepoak);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* --- 4a. Ruled separation between segments -----------------------
+ * A hairline rule under each segment of the main text, with the
+ * segment's own spacing widened so text never touches the rule.
+ * Scoped to .basetext (the reader's main text ranges) and skipped
+ * in upstream's continuous layout, where segments flow inline. */
+.readerPanel:not(.continuous) .basetext .segment {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 16px;
+}
+/* No :last-child exception: upstream wraps EVERY segment in its
+ * own span.rangeSpan (verified live 2026-11-25 — each segment is
+ * its parent's only child), so :last-child would match them all. */
+
+/* --- 4b. Side-by-side pairing inside stacked bilingual -----------
+ * The 2026-11-11 "Facing columns: REMOVED" note above records the
+ * earlier decision that upstream's biLayout setting governs columns.
+ * The mock design shows Hebrew‖English paired per segment, and
+ * Phase 1 restores the pairing as a presentation of the STACKED
+ * bilingual layout only, replicating upstream's own heLeft float
+ * geometry (s2.css, the .heLeft.bilingual blocks at the pin):
+ * .primary floats left at 50% less its gutter padding, .translation
+ * floats right likewise. Upstream's own heLeft/heRight layouts are
+ * untouched (these rules are .stacked-scoped), single-language
+ * panels are untouched, and below 1024px viewport the floats do
+ * not apply — narrow panels keep upstream's stacked flow.
+ * The paragraph becomes a block with a clearfix so each segment
+ * contains its own pair and the section 4a rule lands under the
+ * taller side. Single-language segments in a bilingual panel
+ * (heOnly / enOnly) take the full width, mirroring upstream's
+ * sheetItem rule. Hebrew sits left, English right, as in the mock. */
+@media (min-width: 1024px) {
+  .readerPanel.bilingual.stacked .basetext .segment > p.segmentText {
+    display: block;
+  }
+  .readerPanel.bilingual.stacked .basetext .segment > p.segmentText::after {
+    content: "";
+    display: block;
+    clear: both;
+  }
+  .readerPanel.bilingual.stacked .basetext .segment > p > .primary,
+  .readerPanel.bilingual.stacked .basetext .segment > p > .translation {
+    display: block;
+    box-sizing: border-box;
+    width: 50%;
+  }
+  .readerPanel.bilingual.stacked .basetext .segment > p > .primary {
+    float: left;
+    padding-right: 20px;
+  }
+  .readerPanel.bilingual.stacked .basetext .segment > p > .translation {
+    float: right;
+    padding-left: 20px;
+  }
+  .readerPanel.bilingual.stacked .basetext .segment.heOnly > p > .primary,
+  .readerPanel.bilingual.stacked .basetext .segment.enOnly > p > .translation {
+    float: none;
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ================================================================
+ * TOP BAR — three-zone header arrangement (2026-11-25).
+ *
+ * The desktop header is rearranged into the three zones of the
+ * reader mock: search at the inline-start edge, the wordmark
+ * centred, and the account actions (sign-up / sign-in button, the
+ * language menu, the account menu) at the inline-end edge. Pure
+ * layout: every control keeps its upstream behaviour — the search
+ * box still searches (its suggestions dropdown is positioned from
+ * the search container, so it follows the box), both header menus
+ * still open, and nothing is hidden or disabled.
+ *
+ * DOM facts (verified live at the pin, EN + HE, logged out):
+ * .headerInner.desktopHeaderInner is a flex bar whose in-flow
+ * children are nav.headerNavSection (the .home wordmark) and
+ * .headerLinksSection (a flex row: .search-container — the search
+ * box plus the account button — then .header-icons with the two
+ * dropdown menus, plus the Library Assistant pill when present).
+ * Taking the nav out of flow and centring it absolutely centres
+ * the wordmark on the bar (the bar itself is positioned, so it is
+ * the containing block); letting the links section grow to the
+ * bar's full width puts the search at the start edge, and an
+ * inline-start auto margin on the account button pushes it to
+ * the end of the search container, beside the icon menus. All
+ * spacing uses logical properties, so the Hebrew interface
+ * mirrors the arrangement (search at the right, icons at the
+ * left, wordmark still centred).
+ *
+ * Scope: the desktop header only (.desktopHeaderInner), from the
+ * tablet breakpoint up. At 843–1086px the wordmark is the small
+ * mark badge (see the tablet-slot section above) and simply
+ * centres at 30px; at 1087px and up the full lockup is shown
+ * larger, sized with background-size: contain so the artwork is
+ * never distorted. The mobile header (a separate component whose
+ * wordmark is already centred) is untouched. Colours: none are
+ * introduced — the bar keeps the page surface and the sha'ar
+ * double rule it already carries — so the dark-scheme token
+ * invariant is preserved by construction.
+ * ================================================================ */
+@media (min-width: 843px) {
+  .headerInner.desktopHeaderInner .headerNavSection {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    z-index: 2;
+  }
+  .headerInner.desktopHeaderInner .headerLinksSection {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .headerInner.desktopHeaderInner .search-container {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+  }
+  .headerInner.desktopHeaderInner .search-container .sefaria-common-button {
+    margin-inline-start: auto;
+  }
+}
+@media (min-width: 1087px) {
+  .headerInner.desktopHeaderInner .home {
+    width: 232px;
+    height: 38px;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+}
+
+/* ================================================================
+ * HEADER ASSISTANT ENTRY + SECOND BAR ARRANGEMENT (2026-11-25).
+ *
+ * Two independent changes, both pure theme CSS.
+ *
+ * 1) The header's Library Assistant entry is hidden. The element
+ * is upstream Header.jsx's a.libraryAssistantLink (the cherry
+ * pill, rendered for signed-in sessions only). The assistant
+ * itself is untouched: it is served by the lc-chatbot element and
+ * its floating Ask button (button.lc-chatbot-ask in the widget's
+ * own shadow tree), which this rule cannot match — the selector
+ * names only the header anchor. !important is the documented
+ * exception for header descendants: upstream header.css sets
+ * display on them through a long :not() chain that out-specifies
+ * any plain selector (the same reason the header toolbar hide
+ * above carries it, and the same form as the assistant hide that
+ * stood in this file in 2026-11-11).
+ *
+ * 2) The reader's second bar (header.readerControls, the bar
+ * under the site header on reader pages) is rearranged from its
+ * centred layout to the catalogue-style arrangement: the close
+ * control and the title cluster (book + section title over the
+ * version line) sit at the inline-start edge, left-aligned, and
+ * the existing control cluster (save, display settings) sits at
+ * the inline-end edge. Only existing elements move: the bar's
+ * inner row is allowed its full width with 24px inline padding,
+ * the title cluster takes an inline-end auto margin that pushes
+ * the control cluster to the end, and the title typography drops
+ * to a smaller, tighter small-caps with the version line under it
+ * in the secondary colour. The bar's bottom border becomes the
+ * theme's hairline rule colour in place of the solid ink rule.
+ * The display-settings options themselves (language, layout)
+ * remain inside that control's own menu, as upstream renders
+ * them. Logical properties throughout, so the Hebrew interface
+ * mirrors the arrangement. Scope: reader bars that are not the
+ * connections-panel header, at 731px and up (upstream's own
+ * narrow-column threshold); below it the bar keeps its upstream
+ * layout. Colours read scheme-keyed tokens only.
+ * ================================================================ */
+.header a.libraryAssistantLink {
+  display: none !important;
+}
+@media (min-width: 731px) {
+  header.readerControls:not(.connectionsHeader) {
+    border-bottom: 1px solid var(--rule);
+  }
+  header.readerControls:not(.connectionsHeader) .readerControlsInner {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding-inline: 24px;
+    justify-content: flex-start;
+    align-items: center;
+  }
+  header.readerControls:not(.connectionsHeader) .readerTextToc {
+    margin-inline-end: auto;
+    text-align: start;
+  }
+  header.readerControls:not(.connectionsHeader) .readerTextTocBox,
+  header.readerControls:not(.connectionsHeader) .readerTextTocBox a {
+    text-align: start;
+  }
+  header.readerControls:not(.connectionsHeader) .readerControlsTitle h1 {
+    font-size: 16px;
+    letter-spacing: .1em;
+    font-weight: 600;
+    text-align: start;
+  }
+  header.readerControls:not(.connectionsHeader) .readerTextVersion,
+  header.readerControls:not(.connectionsHeader) .readerTextVersion .en {
+    font-size: 12.5px;
+    text-align: start;
+    color: var(--secondary);
+  }
+  header.readerControls:not(.connectionsHeader) .rightButtons {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* ================================================================
+ * HOMEPAGE — the root page (2026-11-25).
+ * The root path serves the site package's own server-rendered
+ * page (sites/otzar/views.py home_page; templates/home/<lang>.html)
+ * through upstream's base.html, so it lands in #staticContentWrapper
+ * like the other Django pages and the wrapper rules above already
+ * paint its ground, document, headings and links. Everything below
+ * is scoped to .otzarHome. Colours read the scheme tokens only, so
+ * the section is dual-mode by construction (the Phase 1
+ * precedent); layout uses logical properties so the Hebrew
+ * template's RTL rendering mirrors with no extra rules.
+ * Specificity: upstream static.css styles the .static page's own
+ * elements at (0,1,1) — ".static p, .static section" zeroes their
+ * margins outright, ".static h2" restyles headings — so every
+ * component rule below is scoped ".otzarHome .class" (0,2,0) to
+ * hold the section's own margins, sizes and heading treatment.
+ * ================================================================ */
+.otzarHome .inner {
+  box-sizing: border-box;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 22px 12px;
+}
+
+/* --- Masthead: typographic name, statement, sha'ar double rule ---
+ * The site header directly above already carries the lockup, so
+ * the masthead opens with the name set as type instead: Frank
+ * Ruhl Libre letterspaced caps in the bronze token, at the reader
+ * title page's display scale (cf. .bookMetaDataBox .title, 40px). */
+.otzarHome .otzarHomeMasthead {
+  text-align: center;
+  padding: 52px 0 30px;
+  border-bottom: 3px double var(--cherry);
+}
+.otzarHome .otzarHomeName {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--oakbright);
+}
+.otzarHome .otzarHomeTagline {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 17.5px;
+  line-height: 1.55;
+  color: var(--secondary);
+  max-width: 36em;
+  margin: 20px auto 0;
+}
+
+/* On small screens the site header is fixed and overlays the top
+   of the static wrapper; the masthead needs extra clearance there
+   or the name slides under it. The name also steps down a size. */
+@media (max-width: 730px) {
+  .otzarHome .otzarHomeMasthead {
+    padding-top: 64px;
+    padding-bottom: 24px;
+  }
+  .otzarHome .otzarHomeName {
+    font-size: 32px;
+  }
+}
+
+/* --- Search entry: one row, house primary button --- */
+.otzarHome .otzarHomeSearch {
+  display: flex;
+  gap: 10px;
+  max-width: 600px;
+  margin: 34px auto 0;
+}
+.otzarHome .otzarHomeSearchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: "EB Garamond", "Frank Ruhl Libre", serif;
+  font-size: 18px;
+  padding: 12px 16px;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--frame);
+  border-radius: 2px;
+}
+.otzarHome .otzarHomeSearchInput:focus {
+  outline: 2px solid var(--cherry);
+  outline-offset: 1px;
+}
+.otzarHome .otzarHomeSearchButton {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 16px;
+  letter-spacing: .04em;
+  padding: 12px 26px;
+  background: var(--cherry);
+  color: var(--page);
+  border: 1px solid var(--cherry);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* --- Browse entry --- */
+.otzarHome .otzarHomeBrowse {
+  text-align: center;
+  margin: 22px 0 0;
+}
+.otzarHome .otzarHomeBrowse a {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 14px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--cherry);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 2px;
+}
+
+/* --- Shelves: category sections of catalogue rows ---
+ * The title resets upstream .static h2's uppercase / letterspacing
+ * / light weight explicitly; the scoped selector carries the rest. */
+.otzarHome .otzarHomeShelf {
+  margin-top: 44px;
+}
+.otzarHome .otzarHomeShelfTitle {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 8px;
+  margin: 0 0 4px;
+}
+.otzarHome .otzarHomeBooks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 731px) {
+  .otzarHome .otzarHomeBooks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 36px;
+  }
+}
+.otzarHome .otzarHomeBookLink {
+  display: block;
+  padding: 9px 10px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+}
+.otzarHome .otzarHomeBookLink:hover {
+  background: var(--panel);
+}
+.otzarHome .otzarHomeBookTitle {
+  display: block;
+  font-family: "EB Garamond", "Frank Ruhl Libre", serif;
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.otzarHome .otzarHomeBookAlt {
+  display: block;
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 15px;
+  color: var(--secondary);
+  margin-top: 1px;
+}
+.otzarHome .otzarHomeBookAuthor {
+  display: block;
+  font-size: 13.5px;
+  letter-spacing: .05em;
+  color: var(--secondary);
+  margin-top: 2px;
+}
+
+/* --- Footer strip: the static pages' link set, sha'ar rule --- */
+.otzarHome .otzarHomeFooter {
+  margin-top: 52px;
+  padding: 20px 0 28px;
+  border-top: 3px double var(--cherry);
+  text-align: center;
+  font-size: 14.5px;
+}
+.otzarHome .otzarHomeFooter a {
+  color: var(--cherry);
+  text-decoration: none;
+}
+.otzarHome .otzarHomeFooterSep {
+  color: var(--secondary);
+  margin: 0 10px;
+}
+
+/* ================================================================
+   DIFFERENTIATION SET — atmosphere, the library recomposition,
+   ledger search, the book page as gate spreads, the connections
+   panel as the sheet's margin, one control language, segment
+   hover, and the small-screen sheet (2026-11-25).
+
+   CSS only: no DOM, JS, or upstream change; every rule restyles
+   elements upstream already renders. The set was proven first as
+   injected mockups against the live DOM (workspace
+   opensefer-phase1/differentiation/), then ported here at
+   production values. Where a declaration carries !important, the
+   mockup phase measured an upstream or earlier-theme winner that
+   order alone does not beat (the sidebar's -80px border trick,
+   the result bar's inline category colour, upstream's flex and
+   sizing rules on the title rows); the rest of the set wins by
+   scope and load order, like the sections above.
+   ================================================================ */
+
+/* --- X1. Paper grain and vignette --------------------------------
+ * Stock surfaces are rigorously flat; these grounds are not. Two
+ * repeating-linear-gradient layers at production alpha (3.5% /
+ * 2.8%) composite over the token colours on the three grounds
+ * that carry whole pages — body, the reader's .textColumn frame
+ * band, and .readerNavMenu — plus a fixed radial vignette on
+ * body::before (pointer-events: none, so it can never intercept
+ * a click; it darkens only the viewport's edge, strongest under
+ * Lamplight, where the page reads lamplit rather than merely
+ * dark). The grain sits on grounds only, never over the reading
+ * column's text at strength, so body-text contrast is untouched.
+ * Dark values are dual-keyed like the tokens. */
+body,
+.textColumn,
+.readerNavMenu {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(51, 38, 26, .035) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    repeating-linear-gradient(90deg, rgba(51, 38, 26, .028) 0 1px, rgba(0, 0, 0, 0) 1px 4px) !important;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2000;
+  background: radial-gradient(ellipse 125% 95% at 50% 38%, rgba(0, 0, 0, 0) 52%, rgba(51, 38, 26, .12) 100%);
+}
+[data-mode="dark"] body,
+[data-mode="dark"] .textColumn,
+[data-mode="dark"] .readerNavMenu {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 238, 196, .035) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 238, 196, .028) 0 1px, rgba(0, 0, 0, 0) 1px 4px) !important;
+}
+[data-mode="dark"] body::before {
+  background: radial-gradient(ellipse 125% 95% at 50% 38%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, .40) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) body,
+  :root:not([data-mode="light"]) .textColumn,
+  :root:not([data-mode="light"]) .readerNavMenu {
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255, 238, 196, .035) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+      repeating-linear-gradient(90deg, rgba(255, 238, 196, .028) 0 1px, rgba(0, 0, 0, 0) 1px 4px) !important;
+  }
+  :root:not([data-mode="light"]) body::before {
+    background: radial-gradient(ellipse 125% 95% at 50% 38%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, .40) 100%);
+  }
+}
+
+/* --- X2. Stock survivors ------------------------------------------
+ * Measured leftovers of upstream's palette on the app pages:
+ * - The category display heading is an unclassed h1 that upstream
+ *   paints pure black (s2.css .readerNavMenu.readerNavCategoryMenu
+ *   .navTitle h1, specificity (0,3,1)); the dark section above
+ *   already retargets it under Lamplight. This rule matches the
+ *   selector exactly and wins by load order in the light scheme:
+ *   ink, the display face, letterspaced. (The selector is the
+ *   only handle the DOM offers; if upstream ever classes the
+ *   heading, the rule stops matching and the failure is graceful.)
+ * - The .navTitle language toggle's box still wears upstream's
+ *   #CCC border in the light scheme (the dark section above keys
+ *   it to --secondary under Lamplight): --rule border on a
+ *   --panel ground here.
+ * - The book page's download dropdowns and the search page's
+ *   sort dropdown and filter input are already token-painted by
+ *   the sweeps above, but keep upstream's rounded corners and
+ *   shadow; the house shape is square and flat. */
+.readerNavMenu.readerNavCategoryMenu .navTitle h1 {
+  color: var(--ink);
+  font-family: "Frank Ruhl Libre", serif;
+  letter-spacing: .04em;
+}
+.readerNavMenu .navTitle .languageToggle {
+  border-color: var(--rule);
+  background-color: var(--panel);
+}
+.bookPage .dropdown .dropdownMain {
+  border-radius: 0;
+  box-shadow: none;
+}
+.searchContent .searchSortDropdown,
+.searchContent .searchBox input.searchFiltersInput {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* --- L1. Library frontispiece ------------------------------------
+ * The page opens as front matter — the title centred at
+ * display scale over a cherry double rule, the language toggle
+ * taken out of the title row's flow (absolute at the inline-end
+ * edge, vertically centred) so the centring is exact, the
+ * library message centred at a 640px measure, and catalogue
+ * rows at display scale with the "No." counter given an explicit
+ * 34px line-height so its baseline holds against the 27px title.
+ * The sidebar keeps its stock rail placement beside the content
+ * on /texts, category, search, and book pages; the modules carry
+ * the theme's surface styling from the sections above. */
+.readerNavMenu .navTitle {
+  position: relative !important;
+  justify-content: center !important;
+  border-bottom: 4px double var(--cherry);
+  padding-bottom: 14px !important;
+}
+.readerNavMenu .navTitle h1 {
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 34px !important;
+  font-weight: 500;
+  letter-spacing: .5px;
+  color: var(--ink);
+}
+.readerNavMenu .navTitle a.languageToggle {
+  position: absolute !important;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.libraryMessage {
+  text-align: center !important;
+  max-width: 640px !important;
+  margin: 20px auto 4px !important;
+  font-size: 19px !important;
+  line-height: 1.55;
+}
+.readerNavCategories .navBlock {
+  padding: 20px 10px !important;
+}
+.readerNavCategories .navBlockTitle {
+  font-size: 27px !important;
+  font-family: "Frank Ruhl Libre", serif !important;
+  line-height: 1.25;
+}
+.readerNavCategories .navBlock::before {
+  line-height: 34px !important;
+  letter-spacing: 2px !important;
+  font-variant: small-caps;
+  color: var(--secondary) !important;
+}
+
+/* --- S1. Search results as catalogue ledger rows ------------------
+ * The white card with a thin category-colour sliver becomes a
+ * ruled ledger entry: transparent ground, a hairline under each
+ * result, the sliver widened to a 3px oak spine at the
+ * inline-start edge (the flex row flips in RTL, so the spine
+ * lands on the correct edge in Hebrew), the ref name in the
+ * display face, matched terms in cherry instead of bold black,
+ * and the version line as a letterspaced small-caps imprint.
+ * The list measure widens 665px to 760px. Paint discipline for
+ * the virtualised list (~140 cards in the DOM): borders and
+ * flat colours only — no per-card shadows, filters, or
+ * gradients. The bar's colour is an inline style upstream, so
+ * the spine declarations carry !important. */
+.searchResultList {
+  width: 760px !important;
+  max-width: 760px !important;
+}
+.searchContent .searchResultCard {
+  background: transparent !important;
+  border-bottom: 1px solid var(--rule) !important;
+  margin-bottom: 0 !important;
+  padding-block: 20px 22px;
+  padding-inline: 4px 6px;
+  box-shadow: none !important;
+}
+.searchContent .searchResultCard-bar {
+  width: 3px !important;
+  background: var(--deepoak) !important;
+}
+.searchContent .searchResultCard-name {
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 25px !important;
+  color: var(--ink) !important;
+}
+.searchContent .searchResultCard-snippet {
+  font-family: "EB Garamond", serif !important;
+}
+.searchContent .searchResultCard-snippet b {
+  color: var(--cherry) !important;
+}
+.searchContent .searchResultCard-versionName {
+  text-transform: uppercase !important;
+  letter-spacing: 1.6px !important;
+  font-size: 11px !important;
+  color: var(--secondary) !important;
+}
+
+/* --- B1. The book page: title page, gate spreads ------------------
+ * Title page: the title centred at 40px in the display face (the
+ * .tocTitle row is a space-between flex carrying the language
+ * toggle; the toggle leaves the flow exactly as on /texts, so
+ * the centring is exact), the category as a letterspaced imprint
+ * beneath, a cherry double rule under the block, and Start
+ * Reading centred under it as a seal — deep-oak border, cherry
+ * outline offset — on the house primary ground the chrome sweep
+ * already gives it.
+ *
+ * Contents as gate spreads: the contents list has three shapes
+ * in the DOM (census 2026-11-25). A book with named schema nodes
+ * renders each node as a .schema-node-toc block (branch nodes
+ * .janode with a .schema-node-title head and a
+ * .schema-node-contents tile level; single-chapter nodes as one
+ * linked block). A book whose schema is one unnamed array
+ * renders .tocSection blocks with a .sectionName head. A flat
+ * book renders one .tocLevel of chapter links under a
+ * .specialNavSectionHeader and has no blocks to spread — it
+ * keeps a small-caps section label, and nothing else changes. In the first two shapes each block
+ * becomes a spread: a full-width band on the page ground,
+ * alternating with the panel ground, a hairline frame, and a
+ * display header (29px) over a CSS-counter eyebrow ("No. n" —
+ * the catalogue counter's language, counted per contents list).
+ * Only the active interface language's title exists in this
+ * DOM (census: the inactive language's title is not rendered),
+ * so the headers are single-language by necessity, not choice.
+ * The header size carries !important: upstream's title rule for
+ * these nodes wins every specificity contest short of it
+ * (measured — a (0,3,0) scope still computes 24px). Sticky
+ * spread headers were tested and dropped: the app scrolls the
+ * page inside an inner .content container, and against that
+ * scroll model the sticky offset never engages (the header
+ * scrolls away with its spread, measured), so the spreads ship
+ * without it rather than with a rule that only looks right.
+ * Chapter links sit inside each spread as a printed table of
+ * contents: no boxes — the numerals flow inline in the display
+ * face at 20px, separated by centred dots, the way a printed
+ * sefer's contents page reads. The level that holds the links
+ * is picked out with :has(> a.sectionLink), which matches the
+ * link-bearing level in every contents shape the census found
+ * (a named node's .schema-node-contents level, a .tocSection
+ * level, a deep book's leaf level, and the flat book's single
+ * level under .tocContent) while structural levels keep
+ * upstream's block layout. Each numeral is an inline-block
+ * unit carrying its trailing dot: plain inline anchors give
+ * the line no break opportunities and it spills past the
+ * spread edge (measured, both directions). Upstream's tile
+ * rule also floors every unit at min-width: 50px, and that
+ * floor is reset below: the last unit's dot is already
+ * suppressed, so its floored box is pure trailing space after
+ * the final numeral (measured on Tikkunei Zohar Part 1: the
+ * closing unit computed 50px wide around a 10px glyph, the
+ * same 40px excess as a mid-row unit whose separator fills
+ * it). With the floor gone the row ends on the last numeral
+ * itself; mid-row units keep the dot and its margins, so the
+ * separators sit only between numerals. Hover lights the
+ * numeral cherry with an underline rule; a current-chapter
+ * link, when the contents carries one, holds that treatment
+ * at a bolder weight. Single-chapter nodes are whole-block
+ * links with display headers and are not touched by this.
+ * Colours are the scheme-keyed tokens, so no scheme blocks.
+ *
+ * The sidebar keeps its stock rail placement on book pages;
+ * its module heads take the small-caps label treatment below,
+ * and the PDF-edition block — the layer's own — keeps its
+ * standing treatment in the rail (or in the TOC tools row,
+ * where the .tocTools variant of that treatment applies). */
+.bookPage .tocTop {
+  text-align: center !important;
+  border-bottom: 4px double var(--cherry);
+  padding-bottom: 18px !important;
+}
+.bookPage .tocTitle {
+  font-size: 40px !important;
+  font-family: "Frank Ruhl Libre", serif !important;
+  justify-content: center !important;
+  position: relative;
+  color: var(--ink);
+}
+.bookPage .tocTitle a.languageToggle {
+  position: absolute !important;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.bookPage .tocCategory {
+  display: block !important;
+  text-align: center !important;
+  color: var(--secondary) !important;
+  margin-top: 8px;
+}
+.bookPage .readButton {
+  display: block !important;
+  width: 196px;
+  margin: 24px auto 6px !important;
+  text-align: center;
+  padding: 11px 0;
+  font-size: 16px;
+  letter-spacing: 1px;
+  border: 1px solid var(--deepoak) !important;
+  outline: 1px solid var(--cherry);
+  outline-offset: 3px;
+  border-radius: 0 !important;
+}
+.bookPage .tocContent {
+  counter-reset: otzar-spread;
+}
+.bookPage .tocContent > .tocLevel > .schema-node-toc,
+.bookPage .tocContent > .tocLevel > .tocSection {
+  display: block;
+  background: var(--page);
+  border: 1px solid var(--rule);
+  padding: 24px 28px 28px;
+  margin: 0 0 20px;
+}
+.bookPage .tocContent > .tocLevel > .schema-node-toc:nth-child(even),
+.bookPage .tocContent > .tocLevel > .tocSection:nth-child(even) {
+  background: var(--panel);
+}
+.bookPage .schema-node-title,
+.bookPage .tocSection .sectionName {
+  display: block;
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 29px !important;
+  line-height: 1.3;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+.bookPage .schema-node-title::before,
+.bookPage .tocSection .sectionName::before {
+  counter-increment: otzar-spread;
+  content: "No. " counter(otzar-spread);
+  display: block;
+  font-family: "EB Garamond", serif;
+  font-size: 12.5px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--secondary);
+  margin-bottom: 4px;
+}
+.bookPage .tocContent .tocLevel:has(> a.sectionLink) {
+  display: block;
+  line-height: 2.15;
+  padding: 10px 14px 16px;
+  max-width: 880px;
+}
+.bookPage .tocContent a.sectionLink {
+  display: inline-block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 5px 0;
+  margin: 0 !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 20px !important;
+  font-weight: 500 !important;
+  color: var(--ink) !important;
+  text-decoration: none !important;
+}
+.bookPage .tocContent a.sectionLink::after {
+  content: "·";
+  margin: 0 0.62em;
+  color: var(--secondary);
+  font-weight: 400;
+}
+.bookPage .tocContent a.sectionLink:last-child::after {
+  content: "";
+  margin: 0;
+}
+.bookPage .tocContent a.sectionLink:hover {
+  color: var(--cherry) !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--cherry);
+  text-underline-offset: 5px;
+}
+.bookPage .tocContent a.sectionLink.current {
+  color: var(--cherry) !important;
+  font-weight: 700 !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--cherry);
+  text-underline-offset: 5px;
+}
+.bookPage .specialNavSectionHeader {
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--secondary);
+}
+.bookPage .navSidebarModule h3 {
+  font-variant: small-caps;
+  letter-spacing: 1.8px;
+}
+
+/* --- P1. The connections panel as the sheet's margin --------------
+ * The panel was the least-changed surface on the site: a flat
+ * stock slab beside the framed sheet. It takes the sheet's
+ * frame language — page ground, a double border in the frame
+ * tone at the inline-start edge with a hairline inset beside
+ * it, section heads as small-caps labels over hairline rules,
+ * and tool rows separated by hairlines with the panel hover
+ * band. The upstream SVG tool icons tint toward the palette via
+ * filter (the treatment the theme already uses on the
+ * assistant widget's icons). Surfaces only: the panel's
+ * absolute geometry is upstream's and is not touched. The
+ * section-head colour is set on the inner span at the same
+ * specificity the sweep fix-ups above established for it. */
+.connectionsPanel {
+  background: var(--page) !important;
+  border-inline-start: 4px double var(--frame) !important;
+  box-shadow: inset 1px 0 0 var(--rule);
+}
+.connectionsPanel .connectionPanelSectionHeader {
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 18px 8px !important;
+  margin-top: 6px;
+}
+.connectionsPanel .connectionPanelSectionHeader span.connectionPanelSectionHeaderInner {
+  font-variant: small-caps;
+  letter-spacing: 2.5px;
+  font-size: 14px !important;
+  color: var(--secondary);
+  font-family: "Frank Ruhl Libre", serif;
+}
+.connectionsPanel .toolsButtonContainer {
+  border-bottom: 1px solid var(--rule);
+}
+.connectionsPanel .toolsButton {
+  padding: 9px 18px !important;
+}
+.connectionsPanel .toolsButton:hover {
+  background: var(--panel);
+}
+.connectionsPanel .toolsButtonIcon {
+  filter: sepia(.45) saturate(.55) brightness(.92);
+}
+.connectionsPanel .toolsButtonText {
+  font-family: "EB Garamond", serif;
+  font-size: 17px !important;
+}
+
+/* --- X3. One control language: tabs, the search toggle, counts ----
+ * The remaining stock-shaped controls join the house system.
+ * Large tabs (book page Contents/Versions, search Sources and
+ * its siblings) become letterspaced small-caps — via uppercase
+ * text, the tab labels being short Latin or uncaseable Hebrew —
+ * with a cherry double rule under the active tab in place of
+ * the grey underline. The search All Results / Exact Phrase
+ * toggle loses its sliding pill: square track and slider on the
+ * token colours the search sweep already gave it (the slider's
+ * geometry and motion are upstream's JS-driven positioning and
+ * are not touched — colours, borders, and corners only). The
+ * tab count chips become superscript-style counts in
+ * --secondary: no chip ground, no chip text colour of their
+ * own. */
+.tab-view.largeTabs .tab {
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+.tab-view.largeTabs .tab-list .active .tab {
+  border-bottom: 3px double var(--cherry);
+}
+.searchContent .searchToggle {
+  border: 1px solid var(--rule);
+  border-radius: 0;
+}
+.searchContent .searchToggle__slider {
+  border-radius: 0;
+}
+.searchContent .tab-view .tab-list .tab .searchTabCount {
+  background-color: transparent;
+  color: var(--secondary);
+  font-size: 11px;
+  vertical-align: super;
+  padding: 0 1px;
+}
+
+/* --- R2. Segment hover language -----------------------------------
+ * The proof-reader's pencil: hovering a segment warms its band
+ * and lights its boxed number cherry. The band is deliberately
+ * weaker than the focus and highlight bands the white-band fix
+ * above established, and the rule is written against those
+ * states, not over them — :not(:focus), :not(:active), and
+ * :not(.highlight) keep upstream's own bands in charge whenever
+ * they apply, and the number lights on keyboard focus-visible
+ * as well as hover, so the accent is never hover-only. Band
+ * tones sit between page and panel in each scheme, so segment
+ * text keeps contrast in the same range as the focus band's. */
+.basetext .segment:hover:not(:focus):not(:active):not(.highlight) {
+  background-color: #FCF7E9;
+}
+[data-mode="dark"] .basetext .segment:hover:not(:focus):not(:active):not(.highlight) {
+  background-color: #3D2C15;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .basetext .segment:hover:not(:focus):not(:active):not(.highlight) {
+    background-color: #3D2C15;
+  }
+}
+.readerPanel .basetext .segment:hover .segmentNumberInner,
+.readerPanel .basetext .segment:focus-visible .segmentNumberInner {
+  color: var(--cherry);
+  border-color: var(--cherry);
+}
+
+/* --- M1. The small-screen sheet -----------------------------------
+ * At 480px and below the oak frame band thins to a hairline edge
+ * and the sheet runs nearly edge-to-edge: a single-column sefer
+ * page instead of a miniature of the desktop folio, because the
+ * reading measure is the scarcest resource on a phone. The
+ * frame's outer outline and inset hairline go with the band;
+ * the column keeps the page ground (the X1 grain layers still
+ * sit over it — only the colour changes). The segment number
+ * hangs 46px outside its segment against the sheet's padding,
+ * so the padding change re-derives its offset in the same
+ * block: at 20px sheet padding, left:-32px lands the 30px box
+ * fully inside the sheet (verified at 390px: box x 15-45). */
+@media (max-width: 480px) {
+  .textColumn {
+    background-color: var(--page);
+    padding-top: 8px;
+  }
+  .textRange.basetext {
+    border-width: 1px;
+    outline: none;
+    box-shadow: none;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .basetext .segment .segmentNumber {
+    left: -32px !important;
+  }
+}
+/* ================================================================
+ * ROUND 2 — catalogue leaf, chapter opening, auth frontispiece,
+ * static chronicle (2026-11-26).
+ *
+ * Four surfaces that still read as stock take the house devices
+ * at the strength each surface can carry. Colours are the
+ * scheme-keyed tokens throughout, so no scheme blocks; the frame
+ * device (page ground, frame border, hairline outline offset) is
+ * the same one the book spreads and the panel already use.
+ * ================================================================ */
+
+/* --- CAT. Category pages: the framed catalogue leaf ------------
+ * A category page's rows never took the library frontispiece's
+ * display scale, and its head was a plain left-composed title.
+ * The content column becomes a sheet in the reader's frame
+ * language, the category name becomes a title-page head at
+ * 42px letterspaced over the cherry double rule, and the rows
+ * take display scale — 25px ink titles (cherry on hover, with
+ * the panel hover band the library rows carry), the counter
+ * label set on the title's baseline. The sidebar keeps its
+ * stock rail placement; the only rail element touched is its
+ * sticky footer, which takes a small-caps, double-ruled
+ * treatment in place. The Hebrew interface's counter column
+ * does not mirror (grid columns do not flip with direction);
+ * the label sits at the outer edge in both languages, as it
+ * does on the library page. */
+.readerNavCategoryMenu .contentInner {
+  background: var(--page) !important;
+  border: 1px solid var(--frame) !important;
+  outline: 1px solid var(--rule);
+  outline-offset: 5px;
+  padding: 10px 46px 38px !important;
+  margin-top: 24px !important;
+}
+.readerNavCategoryMenu .navTitle {
+  border-bottom: 4px double var(--cherry) !important;
+  padding-bottom: 16px !important;
+}
+.readerNavCategoryMenu .navTitle h1 {
+  font-size: 42px !important;
+  letter-spacing: 4px !important;
+}
+.readerNavCategoryMenu .navBlock {
+  padding: 17px 8px 19px !important;
+}
+.readerNavCategoryMenu .navBlockTitle {
+  font-size: 25px !important;
+  color: var(--ink) !important;
+}
+.readerNavCategoryMenu .navBlock::before {
+  line-height: 33px !important;
+}
+.readerNavCategoryMenu .navBlock:hover {
+  background: var(--panel);
+}
+.readerNavCategoryMenu .navBlock:hover .navBlockTitle {
+  color: var(--cherry) !important;
+}
+.readerNavCategoryMenu .stickySidebarFooter {
+  border-top: 4px double var(--cherry);
+  padding-top: 12px;
+  text-align: center;
+  font-variant: small-caps;
+  letter-spacing: 2px;
+}
+
+/* --- OPEN. The chapter opening: a framed opening leaf ----------
+ * A chapter's first segment pair becomes an opening leaf: the
+ * pair sits on the panel ground inside a ruled frame, set
+ * larger, and each column opens with a cherry display
+ * gesture. The selector keys off the first rendered range —
+ * upstream wraps every segment in its own span.rangeSpan, so
+ * the range's :first-of-type is the precise handle (a segment-
+ * level :first-of-type crowns every segment; that failure mode
+ * is on record from drafting). The English column opens with
+ * a ::first-letter drop initial on its translation span. The
+ * Hebrew column opens the way a printed sefer does — its
+ * first WORD set larger, inline — because no CSS selector
+ * can address a word, and a ::first-letter initial on pointed
+ * Hebrew displaces the vowel mark from its letter (verified
+ * against a plain-text control at the same size). So the
+ * loader script wraps the opening segment's first Hebrew word
+ * — letters and their marks together — in a span.otzarFirstWord
+ * (static/otzar/load-otzar-css.js, job 4), and the rule below styles
+ * it: the traditional form, at a modest size beside the
+ * English cap. In the Hebrew interface the translation
+ * column is not rendered, so the English rule is inert there
+ * and the Hebrew word carries the opening. Continuous layout
+ * is out of scope: segments flow inline there and there is no
+ * pair to frame. The leaf is keyed to the first LOADED range —
+ * the book-page path loads a chapter from its head; a deep link
+ * into a chapter's middle crowns the first loaded segment
+ * instead, which CSS cannot distinguish. */
+.readerPanel:not(.continuous) .basetext .title {
+  font-size: 42px !important;
+  letter-spacing: 2px;
+}
+.readerPanel:not(.continuous) .basetext .text .rangeSpan:first-of-type .segment {
+  background: var(--panel) !important;
+  border: 1px solid var(--rule) !important;
+  outline: 1px solid var(--rule);
+  outline-offset: 3px;
+  padding: 20px 22px !important;
+}
+.readerPanel:not(.continuous) .basetext .text .rangeSpan:first-of-type .segment .segmentText {
+  font-size: 1.22em !important;
+}
+.readerPanel:not(.continuous) .basetext .text .rangeSpan:first-of-type .segment .segmentText .contentSpan.translation::first-letter {
+  font-family: "Frank Ruhl Libre", serif;
+  font-weight: 500;
+  font-size: 4.4em;
+  line-height: .75;
+  float: left;
+  padding: 8px 14px 0 0;
+  color: var(--cherry);
+}
+.readerPanel:not(.continuous) .basetext .text .rangeSpan:first-of-type .segment .segmentText .contentSpan.he.primary .otzarFirstWord {
+  font-family: "Frank Ruhl Libre", serif;
+  font-weight: 500;
+  font-size: 1.9em;
+  color: var(--cherry);
+}
+
+/* --- AUTH. Auth pages: the frontispiece -------------------------
+ * Signing in is the first surface a new account holder touches;
+ * the stock pale card becomes a framed leaf at the sha'ar
+ * device's full strength — 2px frame border, double cherry
+ * outline — with a 48px display heading over the cherry double
+ * rule, the primary action as a seal (deep-oak border, cherry
+ * outline offset, small-caps), and the email step's fields as
+ * ledger lines: transparent ground, a hairline bottom rule,
+ * Garamond at 19px under small-caps labels. The ledger input
+ * restyle removes upstream's boxed border, so focus is given
+ * an explicit state here — the bottom rule inks cherry on
+ * focus — rather than relying on the removed box to carry it. */
+.sefaria-auth-card {
+  background: var(--page) !important;
+  border: 2px solid var(--frame) !important;
+  outline: 4px double var(--cherry);
+  outline-offset: 8px;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.sefaria-auth-card-header {
+  border-bottom: 4px double var(--cherry);
+  margin: 0 54px !important;
+  padding-bottom: 16px;
+}
+.sefaria-auth-card-heading {
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 48px !important;
+  letter-spacing: 1px;
+  color: var(--ink) !important;
+}
+.sefaria-auth-card .sefaria-common-button.auth-primary {
+  border-radius: 0 !important;
+  border: 1px solid var(--deepoak) !important;
+  outline: 1px solid var(--cherry);
+  outline-offset: 3px;
+  letter-spacing: 1.5px;
+  font-variant: small-caps;
+  font-size: 19px !important;
+  padding: 16px 0 !important;
+}
+.sefaria-auth-card input {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--rule) !important;
+  border-radius: 0 !important;
+  font-family: "EB Garamond", serif !important;
+  font-size: 19px !important;
+  color: var(--ink) !important;
+}
+.sefaria-auth-card input:focus {
+  border-bottom: 1px solid var(--cherry) !important;
+}
+.sefaria-auth-card label {
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--secondary) !important;
+}
+.sefaria-legal-text {
+  color: var(--secondary) !important;
+}
+
+/* --- DOC. Static pages: the framed chronicle --------------------
+ * /updates, /about and /terms share one template — a classless
+ * h2 per entry over sibling paragraphs, no wrapper — and read
+ * as a plain text column. One rule set gives the column the
+ * framed sheet, the page head a centred title-page treatment
+ * over the double rule, and each entry head a ruled ledger
+ * head in deepoak; the body sets at a reading size. Entries
+ * cannot be grouped or given a date rail (the date and the
+ * headline are one string in one h2), so the chronicle's
+ * rhythm comes from the ruled heads alone. */
+.container.doc.static .inner {
+  background: var(--page);
+  border: 1px solid var(--frame);
+  outline: 1px solid var(--rule);
+  outline-offset: 5px;
+  padding: 42px 56px 50px !important;
+  margin-top: 28px;
+}
+.container.doc.static .aboutHeader,
+.container.doc.static h1 {
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 36px !important;
+  text-align: center !important;
+  border-bottom: 4px double var(--cherry);
+  padding-bottom: 14px;
+}
+.container.doc.static h2 {
+  font-family: "Frank Ruhl Libre", serif !important;
+  font-size: 16px !important;
+  letter-spacing: 2px !important;
+  color: var(--deepoak) !important;
+  border-top: 1px solid var(--rule);
+  padding-top: 24px !important;
+  margin-top: 36px !important;
+}
+.container.doc.static p {
+  font-size: 18.5px !important;
+  line-height: 1.62 !important;
+}
