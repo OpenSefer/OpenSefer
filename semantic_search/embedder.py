@@ -10,7 +10,7 @@ _DIM = 1536
 
 # --- Otzar local patch (Addendum 64): local embedder backend ---------------
 # Upstream is Gemini-only. Otzar runs semantic search against a self-hosted
-# embedder service (layer repo: deploy/embedder - BAAI/bge-m3, 1024-dim,
+# embedder service (fork: deploy/embedder - BAAI/bge-m3, 1024-dim,
 # L2-normalized, CPU) selected by the SEMANTIC_EMBEDDER_BACKEND setting/env
 # ("local"). The same class serves the query path here and the batch embed
 # job (data/embed_library_local.py), so both sides always use one model.
