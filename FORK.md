@@ -45,6 +45,8 @@ documentation and project surfaces:
   documentation of the codebase.
 - The OpenSefer logo set lives in `docs/assets/`
   (`opensefer-lockup.png`, `opensefer-mark.png`).
+- The Otzar components spec (corrections and facsimile panels, spec only,
+  no backend) lives in `docs/arch_docs/otzar-components.md`.
 - `.github/CODEOWNERS` names this project's owner. There is no
   `.github/FUNDING.yml`: the upstream file named Sefaria's donation
   channels.
