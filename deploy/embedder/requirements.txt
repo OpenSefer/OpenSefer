@@ -1,0 +1,7 @@
+# CPU-only torch from the PyTorch CPU wheel index (the default PyPI
+# torch wheel drags in several GB of CUDA libraries the VPS cannot use).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+sentence-transformers==3.4.1
+fastapi==0.115.6
+uvicorn==0.34.0
