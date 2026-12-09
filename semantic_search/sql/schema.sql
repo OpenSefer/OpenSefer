@@ -45,11 +45,11 @@ CREATE TABLE IF NOT EXISTS embedding_models (
 );
 
 INSERT INTO chunking_schemes (id, description) VALUES
-    (1, 'patot PatotChunker, default ChunkerConfig (semantic boundary detection, 3-pass with hard-max token split fallback)')
+    (1, 'Otzar section chunker (data/embed_library_local.py): segment-boundary chunks of at most ~1200 chars, oversized segments hard-split - Otzar local patch (Addendum 64); patot is Sefaria-internal and not in the OSS image')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO embedding_models (id, description) VALUES
-    (1, 'gemini-embedding-001, 1536 dimensions, L2-normalized, task types RETRIEVAL_DOCUMENT/RETRIEVAL_QUERY')
+    (1, 'BAAI/bge-m3 via the Otzar local embedder service (deploy/embedder), 1024 dimensions, L2-normalized - Otzar local patch (Addendum 64) replaces upstream gemini-embedding-001')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS vectors (
     chunk_metadata_id   bigint NOT NULL REFERENCES chunk_metadata(id) ON DELETE CASCADE,
     embedding_model_id  smallint NOT NULL REFERENCES embedding_models(id),
     text                text NOT NULL,
-    embedding           vector(1536) NOT NULL,
+    embedding           vector(1024) NOT NULL,  -- Otzar local patch (Addendum 64): bge-m3 dimension
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
     UNIQUE (chunk_metadata_id, embedding_model_id)

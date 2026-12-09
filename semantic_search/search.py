@@ -27,6 +27,12 @@ def semantic_search(
 
 
 def get_query_embedding(query: str) -> list[float]:
+    # Otzar local patch (Addendum 64): the local backend needs no
+    # GEMINI_API_KEY - embeddings come from the embedder service.
+    from semantic_search.embedder import semantic_embedder_backend
+
+    if semantic_embedder_backend() == "local":
+        return embed_query(query, api_key=None)
     api_key = getattr(settings, "GEMINI_API_KEY", "")
     if not api_key:
         raise ValueError("GEMINI_API_KEY is not configured")

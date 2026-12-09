@@ -1,4 +1,5 @@
 import math
+import os
 import random
 import time
 
@@ -6,6 +7,35 @@ import requests
 
 _MODEL = "gemini-embedding-001"
 _DIM = 1536
+
+# --- Otzar local patch (Addendum 64): local embedder backend ---------------
+# Upstream is Gemini-only. Otzar runs semantic search against a self-hosted
+# embedder service (layer repo: deploy/embedder - BAAI/bge-m3, 1024-dim,
+# L2-normalized, CPU) selected by the SEMANTIC_EMBEDDER_BACKEND setting/env
+# ("local"). The same class serves the query path here and the batch embed
+# job (data/embed_library_local.py), so both sides always use one model.
+_LOCAL_MODEL = "BAAI/bge-m3"
+_LOCAL_DIM = 1024
+
+
+def semantic_embedder_backend() -> str:
+    try:
+        from django.conf import settings
+
+        backend = getattr(settings, "SEMANTIC_EMBEDDER_BACKEND", "")
+    except Exception:
+        backend = ""
+    return backend or os.environ.get("SEMANTIC_EMBEDDER_BACKEND", "gemini")
+
+
+def _local_embedder_url() -> str:
+    try:
+        from django.conf import settings
+
+        url = getattr(settings, "LOCAL_EMBEDDER_URL", "")
+    except Exception:
+        url = ""
+    return (url or os.environ.get("LOCAL_EMBEDDER_URL", "http://embedder:8000")).rstrip("/")
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 _RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 _RETRYABLE_EXCEPTIONS = (
@@ -84,10 +114,64 @@ def l2_normalize_vector(vector: list[float]) -> list[float]:
     return [v / norm for v in vector]
 
 
-def embed_query(query: str, api_key: str) -> list[float]:
+class LocalEmbedder:
+    """Embeddings from the Otzar embedder service (see module header).
+
+    Implements the same surface as GeminiEmbedder (embed_text /
+    embed_texts) so callers swap backends without code changes.
+    task_type is accepted for interface parity; bge-m3 uses one
+    representation for queries and documents.
+    """
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        timeout_seconds: int = 120,
+    ):
+        self.base_url = (base_url or _local_embedder_url()).rstrip("/")
+        self.timeout_seconds = timeout_seconds
+        self.session = requests.Session()
+
+    def embed_texts(self, texts: list[str], task_type: str) -> list[list[float]]:
+        if not texts:
+            return []
+        try:
+            response = self.session.post(
+                f"{self.base_url}/embed",
+                json={"texts": texts},
+                timeout=self.timeout_seconds,
+            )
+        except _RETRYABLE_EXCEPTIONS as exc:
+            raise EmbeddingError(f"Local embedder unreachable at {self.base_url}: {exc}") from exc
+        if not response.ok:
+            raise EmbeddingError(
+                f"Local embedder failed: {response.status_code} {response.text[:200]}"
+            )
+        embeddings = (response.json() or {}).get("embeddings")
+        if embeddings is None or len(embeddings) != len(texts):
+            raise EmbeddingError("Local embedder returned a malformed response")
+        for vector in embeddings:
+            if len(vector) != _LOCAL_DIM:
+                raise EmbeddingError(
+                    f"Local embedder returned dim {len(vector)}, expected {_LOCAL_DIM} "
+                    f"({_LOCAL_MODEL}); the pgvector schema is built for {_LOCAL_DIM}"
+                )
+        # The service already L2-normalizes; re-normalizing is idempotent
+        # and keeps the upstream invariant local to this module.
+        return [l2_normalize_vector(v) for v in embeddings]
+
+    def embed_text(self, text: str, task_type: str) -> list[float]:
+        return self.embed_texts([text], task_type)[0]
+
+
+def embed_query(query: str, api_key: str | None = None) -> list[float]:
+    if semantic_embedder_backend() == "local":
+        return LocalEmbedder().embed_text(query, "RETRIEVAL_QUERY")
     return l2_normalize_vector(GeminiEmbedder(api_key=api_key).embed_text(query, "RETRIEVAL_QUERY"))
 
 
-def embed_documents(texts: list[str], api_key: str) -> list[list[float]]:
+def embed_documents(texts: list[str], api_key: str | None = None) -> list[list[float]]:
+    if semantic_embedder_backend() == "local":
+        return LocalEmbedder().embed_texts(texts, "RETRIEVAL_DOCUMENT")
     embedder = GeminiEmbedder(api_key=api_key)
     return [embedder.embed_text(text, "RETRIEVAL_DOCUMENT") for text in texts]

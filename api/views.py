@@ -429,9 +429,11 @@ class KnnSearch(View):
         except ValueError as e:
             return jsonResponse({"error": str(e)}, status=400)
 
-        from semantic_search.embedder import EmbeddingError
+        from semantic_search.embedder import EmbeddingError, semantic_embedder_backend
 
-        if not getattr(settings, "GEMINI_API_KEY", ""):
+        # Otzar local patch (Addendum 64): configured when EITHER a Gemini
+        # key exists (upstream) OR the local embedder backend is selected.
+        if not getattr(settings, "GEMINI_API_KEY", "") and semantic_embedder_backend() != "local":
             return jsonResponse({"error": "Semantic search is not configured"}, status=503)
 
         try:

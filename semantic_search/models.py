@@ -24,7 +24,7 @@ class SemanticTextChunk(models.Model):
     version_title = models.TextField()
     direction = models.TextField()
     text = models.TextField()
-    embedding = VectorField(dimensions=1536)
+    embedding = VectorField(dimensions=1024)  # Otzar local patch (Addendum 64): bge-m3 is 1024-dim
     primary_category = models.TextField(null=True)
     all_categories = ArrayField(models.TextField(), default=list)
     is_primary = models.BooleanField(null=True)
@@ -196,7 +196,7 @@ class Vector(models.Model):
     )
     embedding_model_id = models.SmallIntegerField(default=DEFAULT_EMBEDDING_MODEL_ID)
     text = models.TextField()
-    embedding = VectorField(dimensions=1536)
+    embedding = VectorField(dimensions=1024)  # Otzar local patch (Addendum 64): bge-m3 is 1024-dim
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
