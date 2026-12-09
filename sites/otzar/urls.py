@@ -33,11 +33,13 @@ site_urlpatterns = [
     # sefaria/urls_library.py registers its own path("",
     # reader_views.home) — a redirect to /texts — ahead of
     # shared_patterns, and site_urlpatterns are appended last,
-    # so upstream's entry always matches first. The live claim
-    # on "/" is therefore made by the site package's middleware
-    # (middleware.py), which answers the root path with the same
-    # view; if a future pin lets site patterns win, this entry
-    # serves it directly. /texts itself is untouched.
+    # so upstream's entry always matches first. The root route
+    # is fixed natively in Phase 5 (PNSFR-9), which moves
+    # upstream's path("") to after the shared_patterns include;
+    # until then "/" redirects to /texts. The middleware root
+    # claim the layer used to serve the home page was removed
+    # in this phase (see middleware.py). /texts itself is
+    # untouched.
     path("", otzar_views.home_page, name="home"),
     # The mobile slide-out menu's About entry links to
     # /mobile-about-menu (Header.jsx, hardcoded). On Sefaria's own

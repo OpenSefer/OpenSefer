@@ -45,21 +45,16 @@
 #      the on-host store (see pdfs.py). Deferred and failure-silent,
 #      like the loader; it changes no upstream markup — the link is
 #      added to the rendered page by the script itself.
-# The middleware also answers one route: the root path "/". At
-# this pin the site package cannot claim "/" through
-# site_urlpatterns — upstream's sefaria/urls_library.py registers
-# its own path("", reader_views.home) (a redirect to /texts) ahead
-# of shared_patterns, into which site_urlpatterns are appended
-# last, so upstream's entry always matches first (see the note at
-# the root entry in ../urls.py). The package's home page
-# (views.home_page) is therefore served from here: for exactly
-# path "/", __call__ calls the view instead of the next handler.
-# This middleware is appended last in MIDDLEWARE, so by the time
-# __call__ runs, the request carries everything the view would
-# have seen (session, interface language, active module), and the
-# response still passes through _inject below and back out through
-# every outer middleware. Removing the claim restores upstream's
-# redirect; no other path is affected.
+# The middleware does not answer any route. It used to serve the home
+# page from the root path "/" (see the note at the root entry in
+# ../urls.py), because at the layer pin upstream's
+# sefaria/urls_library.py registered its own path("", reader_views.home)
+# (a redirect to /texts) ahead of shared_patterns, into which
+# site_urlpatterns are appended last. The fork routes "/" natively
+# (sefaria/urls_library.py:20, path("", reader_views.home)), so the
+# root-path claim was removed in PNSFR-9 and the home page is served
+# through the URLconf. Removing the claim restores upstream's redirect;
+# no other path is affected.
 #
 # API, static, and admin responses are left untouched.
 #
@@ -73,8 +68,6 @@
 import re
 
 from django.contrib.staticfiles.storage import staticfiles_storage
-
-from sites.otzar import views as otzar_views
 
 # Bump on every theme change. The version rides ALL injected file
 # URLs (the otzar.css link and the loader and pdf-link scripts)
@@ -132,13 +125,7 @@ class OtzarThemeMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path == "/":
-            # The root path is this package's home page; see the
-            # header note on why the claim is made here and not in
-            # the URLconf.
-            response = otzar_views.home_page(request)
-        else:
-            response = self.get_response(request)
+        response = self.get_response(request)
         self._inject(request, response)
         return response
 
