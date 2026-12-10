@@ -16,7 +16,10 @@ Per changed book, in order (A.2):
      first, and the nightly embed sweep backfills the semantic
      index (owner's ruling, Nov 18, 2026)
   4. re-apply the alternate titles (the Addendum 45 writer — a
-     reload wipes a book's variants; the writer is idempotent)
+     reload wipes a book's variants; the writer is idempotent).
+     The writer script exists in neither repo (PNSFR-9), so this
+     step is guarded: it logs an explicit SKIP and ingest
+     continues until the script is supplied.
   5. smoke checks: API segment counts == workspace counts in both
      languages, the book's first-section page renders its first
      segment, the TOC entry exists (via /api/shape)
@@ -198,7 +201,22 @@ def loader_run(slug_dir: str, metadata_name: str, *, dry_run: bool,
     return rc, out
 
 
+# Step 4 script (links-pilot alt-titles writer). It exists in
+# neither this fork nor the layer repo (PNSFR-9): the step is
+# explicitly guarded below so ingest skips it loudly instead of
+# failing inside a container on a missing file. Do not invent
+# the script here; when it is written, drop it at this path in
+# the host data dir and the step runs again with no code change.
+ALT_TITLES_SCRIPT = oc.DATA_DIR / "links-pilot" / "apply_alt_titles.py"
+
+
 def apply_alt_titles(log: oc.Logger) -> tuple:
+    if not ALT_TITLES_SCRIPT.is_file():
+        msg = (f"SKIP alt-titles: {ALT_TITLES_SCRIPT} does not exist "
+               "(links-pilot writer not in any repo, PNSFR-9); "
+               "alternate titles were NOT re-applied after this load")
+        log.log(f"  alt-titles: {msg}")
+        return 0, msg
     rc, out = oc.run_container(
         ["python", "/app/otzar-data/links-pilot/apply_alt_titles.py"],
         name="otzar-ingest-alttitles", timeout=1800)

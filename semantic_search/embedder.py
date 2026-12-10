@@ -117,8 +117,10 @@ def l2_normalize_vector(vector: list[float]) -> list[float]:
 class LocalEmbedder:
     """Embeddings from the Otzar embedder service (see module header).
 
-    Implements the same surface as GeminiEmbedder (embed_text /
-    embed_texts) so callers swap backends without code changes.
+    Same call surface as GeminiEmbedder for embed_text /
+    embed_texts only, so callers swap backends without code
+    changes. It does NOT copy GeminiEmbedder's retry/backoff
+    behaviour: a local embedder failure raises at once.
     task_type is accepted for interface parity; bge-m3 uses one
     representation for queries and documents.
     """
