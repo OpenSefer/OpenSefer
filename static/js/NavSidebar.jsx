@@ -9,6 +9,132 @@ import { Promotions } from './Promotions';
 import { SignUpModalKind } from './sefaria/signupModalContent';
 import Util from './sefaria/util';
 import Button from './common/Button';
+import parashahRanges from './parashah-ranges.json';
+
+
+// OpenSefer divergence (PNSFR-9, Phase 5; marker
+// otzar-navsidebar-override-v5, formerly a webpack wrapper):
+// donation modules (SupportSefaria, SponsorADay) and the
+// catalogue modules (Translations, Resources) are removed from
+// every sidebar; AboutSefaria is replaced with OpenSefer's About
+// text; LearningSchedules is replaced with a composed module
+// showing the weekly readings as plain unlinked text (upstream's
+// component derives its lines from locally-resolving refs, which
+// this library does not host). Ranges come from
+// parashah-ranges.json (computed calendar data, produced by
+// data/build-ranges.mjs / data/generate-schedule.py).
+const OTZAR_REMOVED_MODULE_TYPES = new Set([
+  'SupportSefaria',
+  'SponsorADay',
+  'Translations',
+  'Resources',
+]);
+
+const OTZAR_ABOUT = {
+  title: {
+    en: 'An Open Treasury of Seforim',
+    he: 'אוצר פתוח של ספרי קודש',
+  },
+  body: {
+    en: 'OpenSefer is an open library of classical Jewish texts in faithful English translation. We translate seforim — works of Kabbalah, Mussar, and Jewish thought — segment by segment, Hebrew and English side by side, and make them freely available to anyone who wants to learn.',
+    he: 'אוצר פתוח הוא ספרייה פתוחה של ספרי קודש בתרגום אנגלי נאמן למקור. אנו מתרגמים ספרים מספרי הקבלה, המוסר ומחשבת ישראל, קטע אחר קטע, כשהעברית והאנגלית זו לצד זו, ומעמידים אותם לרשות כל הרוצה ללמוד, ללא תשלום.',
+  },
+};
+
+const AboutOtzar = ({ hideTitle }) => (
+  <div className="navSidebarModule sans-serif">
+    {!hideTitle ? (
+      <h1>
+        <InterfaceText text={{ en: OTZAR_ABOUT.title.en, he: OTZAR_ABOUT.title.he }} />
+      </h1>
+    ) : null}
+    <InterfaceText>
+      <EnglishText>{OTZAR_ABOUT.body.en}</EnglishText>
+      <HebrewText>{OTZAR_ABOUT.body.he}</HebrewText>
+    </InterfaceText>
+  </div>
+);
+
+const OTZAR_SCHEDULES_TITLE = { en: 'Learning Schedules', he: 'לוח לימוד יומי' };
+const OTZAR_SCHEDULES_LABELS = {
+  portion: { en: 'Weekly Torah Portion', he: 'פרשת השבוע' },
+  haftarah: { en: 'Haftarah', he: 'הפטרה' },
+  daf: { en: 'Daf Yomi', he: 'דף יומי' },
+};
+
+const otzarUpcomingShabbatISO = () => {
+  const now = new Date();
+  const add = (6 - now.getDay() + 7) % 7;
+  const sat = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${sat.getFullYear()}-${pad(sat.getMonth() + 1)}-${pad(sat.getDate())}`;
+};
+
+const otzarRangesFor = (nameEn) => {
+  const base = parashahRanges.byName[nameEn];
+  if (!base) return null;
+  const hit = parashahRanges.byDate[otzarUpcomingShabbatISO()];
+  if (hit && hit.p === nameEn && hit.h) {
+    return { ...base, haftarah: hit.h[0], haftarahHe: hit.h[1] };
+  }
+  return base;
+};
+
+const otzarSchedulesLines = (lang) => {
+  const items = (typeof Sefaria !== 'undefined' && Sefaria.calendars) || [];
+  const pick = (title) => items.filter((c) => c && c.title && c.title.en === title)[0];
+  const parashah = pick('Parashat Hashavua');
+  if (!parashah || !parashah.displayValue) return null;
+  const he = lang === 'he';
+  const ranges = otzarRangesFor(parashah.displayValue.en);
+  const name = he
+    ? (ranges && ranges.parshaHe) || parashah.displayValue.he || parashah.displayValue.en
+    : parashah.displayValue.en;
+  const lines = [`${OTZAR_SCHEDULES_LABELS.portion[lang]}: ${name}`];
+  if (ranges) {
+    lines.push(he ? ranges.torahHe : ranges.torah);
+    if (ranges.haftarah) {
+      lines.push(`${OTZAR_SCHEDULES_LABELS.haftarah[lang]}: ${he ? ranges.haftarahHe : ranges.haftarah}`);
+    }
+  }
+  const daf = pick('Daf Yomi');
+  if (daf && daf.displayValue) {
+    lines.push(
+      `${OTZAR_SCHEDULES_LABELS.daf[lang]}: ${he ? daf.displayValue.he || daf.displayValue.en : daf.displayValue.en}`
+    );
+  }
+  return lines;
+};
+
+const otzarSchedulesEntry = () => {
+  try {
+    const en = otzarSchedulesLines('en');
+    if (!en) return null;
+    const heLines = otzarSchedulesLines('he') || en;
+    return {
+      type: 'TitledText',
+      props: {
+        title: OTZAR_SCHEDULES_TITLE,
+        text: { en: en.join('  \n'), he: heLines.join('  \n') },
+      },
+    };
+  } catch (e) {
+    return null;
+  }
+};
+
+const otzarTransformModules = (sidebarModules) =>
+  Array.isArray(sidebarModules)
+    ? sidebarModules
+        .filter((m) => !m || !OTZAR_REMOVED_MODULE_TYPES.has(m.type))
+        .map((m) =>
+          m && m.type === 'AboutSefaria'
+            ? { type: 'TitledText', props: { title: OTZAR_ABOUT.title, text: OTZAR_ABOUT.body } }
+            : m
+        )
+        .map((m) => (m && m.type === 'LearningSchedules' ? otzarSchedulesEntry() : m))
+        .filter((m) => m != null)
+    : sidebarModules;
 
 const NavSidebar = ({ sidebarModules, includeFooter = true }) => {
   return (
@@ -17,7 +143,7 @@ const NavSidebar = ({ sidebarModules, includeFooter = true }) => {
       role="complementary"
       aria-label={Sefaria._('nav_sidebar.sidebar_navigation')}
     >
-      {sidebarModules.map((m, i) => (
+      {otzarTransformModules(sidebarModules).map((m, i) => (
         <SidebarModules type={m.type} props={m.props || {}} key={i} />
       ))}
       {!!includeFooter && <SidebarFooter />}
@@ -36,6 +162,18 @@ NavSidebar.propTypes = {
 };
 
 const SidebarModules = ({ type, props }) => {
+  // OpenSefer divergence (PNSFR-9): direct-route interceptions.
+  if (type === 'AboutSefaria') {
+    return <AboutOtzar {...(props || {})} />;
+  }
+  if (type === 'LearningSchedules') {
+    const entry = otzarSchedulesEntry();
+    if (!entry) return null;
+    return <TitledText {...entry.props} />;
+  }
+  if (OTZAR_REMOVED_MODULE_TYPES.has(type)) {
+    return null;
+  }
   // Choose the appropriate module component to render by `type`
   const moduleTypes = {
     AboutSefaria: AboutSefaria,

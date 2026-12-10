@@ -1200,7 +1200,7 @@ class ReaderApp extends Component {
         aliyotTorah: 'aliyotOff',
         vowels: 'all',
         punctuationTalmud: 'punctuationOn',
-        biLayout: 'stacked',
+        biLayout: 'heLeft', // OpenSefer divergence (PNSFR-9, D2): side-by-side default; cookie choice overrides via initialSettings
         color: 'light',
         fontSize: 62.5,
       };

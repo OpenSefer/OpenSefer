@@ -480,7 +480,12 @@ def base_props(request):
                 "aliyotTorah": request.COOKIES.get("aliyotTorah", "aliyotOff"),
                 "vowels": request.COOKIES.get("vowels", "all"),
                 "punctuationTalmud": request.COOKIES.get("punctuationTalmud", "punctuationOn"),
-                "biLayout": request.COOKIES.get("biLayout", "stacked"),
+                # OpenSefer divergence (PNSFR-9, decision D2): bilingual
+                # side-by-side (heLeft: Hebrew left, English right)
+                # is the default for every visitor. A visitor choice
+                # still wins: setOption writes the biLayout cookie
+                # (ReaderPanel.jsx), and the cookie is read here.
+                "biLayout": request.COOKIES.get("biLayout", "heLeft"),
                 "color": request.COOKIES.get("color", "light"),
                 "fontSize": request.COOKIES.get("fontSize", 62.5),
             },

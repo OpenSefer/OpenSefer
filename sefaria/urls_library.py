@@ -17,7 +17,6 @@ handler500 = "reader.views.custom_server_error"
 handler404 = "reader.views.custom_page_not_found"
 
 urlpatterns = [
-    path("", reader_views.home, name="home"),
     re_path(r"^texts/?$", reader_views.texts_list, name="table_of_contents"),
     re_path(r"^texts/notes/?$", reader_views.notes),
     re_path(r"^texts/recent/?$", reader_views.old_recent_redirect),
@@ -116,6 +115,17 @@ urlpatterns += [
 ]
 
 urlpatterns += shared_patterns
+
+# OpenSefer divergence (PNSFR-9, Phase 5): the library root
+# route sits AFTER shared_patterns, whose tail is the active
+# site package's site_urlpatterns. sites/otzar registers its
+# own path("") home page there, so "/" serves the OpenSefer
+# home page instead of redirecting to /texts. Site packages
+# without a root route still fall through to reader_views.home
+# (the /texts redirect) below.
+urlpatterns += [
+    path("", reader_views.home, name="home"),
+]
 
 if DOWN_FOR_MAINTENANCE:
     urlpatterns = maintenance_patterns

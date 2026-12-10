@@ -51,10 +51,10 @@
 # sefaria/urls_library.py registered its own path("", reader_views.home)
 # (a redirect to /texts) ahead of shared_patterns, into which
 # site_urlpatterns are appended last. The fork routes "/" natively
-# (sefaria/urls_library.py:20, path("", reader_views.home)), so the
-# root-path claim was removed in PNSFR-9 and the home page is served
-# through the URLconf. Removing the claim restores upstream's redirect;
-# no other path is affected.
+# (Phase 5, PNSFR-9: sefaria/urls_library.py registers the library
+# root route after shared_patterns, so sites/otzar's path("")
+# home page matches first), so the root-path claim was removed
+# and the home page is served through the URLconf.
 #
 # API, static, and admin responses are left untouched.
 #

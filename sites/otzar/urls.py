@@ -28,18 +28,12 @@ static_pages_by_lang = [
 
 site_urlpatterns = [
     # The root path serves this package's own home page
-    # (views.home_page). This entry records the intent, but at
-    # this pin it cannot take effect on its own: upstream's
-    # sefaria/urls_library.py registers its own path("",
-    # reader_views.home) — a redirect to /texts — ahead of
-    # shared_patterns, and site_urlpatterns are appended last,
-    # so upstream's entry always matches first. The root route
-    # is fixed natively in Phase 5 (PNSFR-9), which moves
-    # upstream's path("") to after the shared_patterns include;
-    # until then "/" redirects to /texts. The middleware root
-    # claim the layer used to serve the home page was removed
-    # in this phase (see middleware.py). /texts itself is
-    # untouched.
+    # (views.home_page). Phase 5 (PNSFR-9) moved upstream's
+    # library path("") (reader_views.home, a redirect to /texts)
+    # to after the shared_patterns include in
+    # sefaria/urls_library.py, and site_urlpatterns sit at the
+    # tail of shared_patterns, so this entry matches first.
+    # /texts itself is untouched.
     path("", otzar_views.home_page, name="home"),
     # The mobile slide-out menu's About entry links to
     # /mobile-about-menu (Header.jsx, hardcoded). On Sefaria's own
