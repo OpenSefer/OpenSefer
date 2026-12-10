@@ -12,7 +12,7 @@ divergence is a bug (see `FORK.md`).
   read-only while the fork is built.
 - **Written:** 2026-12-09, Phase 11 of
   [PNSFR-9](https://wikiteq.atlassian.net/browse/PNSFR-9).
-  Verified against `git diff 05822a4..HEAD` (88 files), not copied
+  Verified against `git diff 05822a4..HEAD` (90 files), not copied
   from the plan outline.
 - **Status:** Phases 1, 3, 4, 6, 7, 9, 10 are in the fork. Phases 2,
   5, 8 are pending. They need decisions D4, D2, D1 (section 5).
@@ -430,10 +430,10 @@ Passed:
   `vector(1024)`; `data/embed_library_local.py` embeds through
   `LocalEmbedder`, which rejects any vector that is not 1024-dim.
 - Full-accounting diff: `git diff 05822a4..HEAD --name-only`
-  lists 88 files: 25 modified, 62 added, 1 deleted. They reconcile
+  lists 90 files: 25 modified, 64 added, 1 deleted. They reconcile
   exactly against this file: section 1 covers the 25 modified
   upstream files plus the new `FORK.md`; section 2 covers the
-  other 61 new files.
+  other 63 new files.
 
 Not verified (needs a live instance):
 
