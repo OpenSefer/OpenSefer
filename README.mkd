@@ -16,6 +16,8 @@ OpenSefer is not affiliated with or endorsed by Sefaria. The fork is maintained 
 
 See [FORK.md](FORK.md) for the fork relationship in full: how OpenSefer differs from upstream, how divergences from upstream are recorded, how upstream updates are merged, and which inherited documents describe Sefaria-the-organization rather than this fork.
 
+See [DIVERGENCE.md](DIVERGENCE.md) for every change this fork makes to upstream code, and [RUNBOOK.md](RUNBOOK.md) for setup and operations.
+
 ## Getting started
 
 The application is a Django (Python 3) + MongoDB + React app, server-side rendered through Django templates and hydrated on the client. Upstream's deployment routes are the starting point:
