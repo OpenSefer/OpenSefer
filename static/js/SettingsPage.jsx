@@ -5075,7 +5075,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
   const [translationLanguage, setTranslationLanguage] = useState(settings.translationLanguagePreference);
   const [readingHistory, setReadingHistory] = useState(settings.readingHistory === false ? 'false' : 'true');
   const [textualCustom, setTextualCustom] = useState(settings.textualCustom);
-  const [libraryAssistant, setLibraryAssistant] = useState(settings.libraryAssistantEnabled ? 'true' : 'false');
   /* The warning belongs to the moment the visitor picks Off, not to a setting that was already Off on load. */
   const [warnReadingHistory, setWarnReadingHistory] = useState(false);
 
@@ -5083,7 +5082,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
      a second save should only re-fetch the calendars if it changed again. */
   const saved = useRef({
     interfaceLanguage: settings.interfaceLanguage,
-    libraryAssistant: settings.libraryAssistantEnabled ? 'true' : 'false',
     translationLanguage: settings.translationLanguagePreference,
     textualCustom: settings.textualCustom,
   });
@@ -5113,13 +5111,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
         translation_language_preference_suggested: true,
       },
     };
-    // Only send library_assistant when the toggle was actually changed. The toggle
-    // renders the *effective* value, so submitting it unconditionally would persist
-    // the setting for users whose profiles don't carry the key yet — and a profile
-    // that has the key is skipped by the opt-out migration.
-    if (libraryAssistant !== saved.current.libraryAssistant) {
-      profile.settings.library_assistant = libraryAssistant === 'true';
-    }
     // see trans pref in cookie in case user is logged out
     if (profile.settings.translation_language_preference) {
       $.cookie('translation_language_preference', profile.settings.translation_language_preference, { path: '/' });
@@ -5136,7 +5127,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
       }
       rememberAccountSettings({
         emailNotifications,
-        libraryAssistantEnabled: libraryAssistant === 'true',
         ...(torahSpecific
           ? {
               interfaceLanguage,
@@ -5153,8 +5143,8 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
       if (languageChanged) {
         Sefaria.track.setInterfaceLanguage('interface language account settings', interfaceLanguage);
       }
-      // Interface language or Library Assistant changed → reload (interface language affects RTL/LTR and server-rendered content; the assistant needs a fresh chatbot_user_token and script tag)
-      if (languageChanged || libraryAssistant !== saved.current.libraryAssistant) {
+      // Interface language changed → reload (it affects RTL/LTR and server-rendered content)
+      if (languageChanged) {
         window.location.reload();
         return;
       }
@@ -5345,24 +5335,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
             </SettingSection>
           </React.Fragment>
         ) : null}
-
-        {/* The Library Assistant is a plain user setting, shown to every logged-in user. Its
-            value is the effective one: users who are on through the pre-migration rule carry
-            no setting key yet. */}
-        <SettingSection
-          id="libraryAssistantSetting"
-          label={<InterfaceText text={{ en: 'Library Assistant', he: 'עוזר הספרייה' }} />}
-        >
-          <SettingToggle
-            optionClass="doubleOption"
-            value={libraryAssistant}
-            onChange={setLibraryAssistant}
-            options={[
-              { value: 'true', content: <InterfaceText text={{ en: 'On', he: 'פעיל' }} /> },
-              { value: 'false', content: <InterfaceText text={{ en: 'Off', he: 'כבוי' }} /> },
-            ]}
-          />
-        </SettingSection>
 
         <div id="username-change" className="section">
           <label className="control-elem">

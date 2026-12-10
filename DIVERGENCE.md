@@ -48,6 +48,7 @@ throughout, unless the entry says otherwise.
 | `static/js/sefaria/strings.js` | About label re-pointed at `common.about`; title suffixes name OpenSefer; `otzar.display_mode*` keys added. Marker `otzar-strings-override-v3`. | Layer wrapper landed natively. | 5 |
 | `sefaria/system/context_processors.py` | `chatbot_user_token` never emits a chatbot script URL. | D1: no assistant service is configured and nothing may call one; upstream's fallback loads Sefaria's hosted bundle. | 2 |
 | `semantic_search/tests/semantic_search_test.py` | Mock vectors 1536 to 1024. | Local bge-m3 dimension; mocks must match the schema. | 6 follow-up |
+| `static/js/SettingsPage.jsx` | Library Assistant toggle row and its state removed from the account tab. | D1: assistant gated off; settings UI must not offer it. | 5 follow-up |
 | `.gitignore` | Env files ignored; vendored ES plugin zips/jars excepted from `*.zip`/`*.jar`. | Secrets stay out; plugin provisioning is tracked. | 2 |
 
 ### 1.2 Brand surfaces (replaced in place)
@@ -225,10 +226,11 @@ These are open. They are not silent defaults.
    also pairs columns inside stacked bilingual at >=1024px;
    whether that stacked-scoped pairing should retire now that
    the default is heLeft is a live-pass design check.
-7. The settings page still shows a Library Assistant toggle
-   (upstream `SettingsPage`) even though the assistant is gated
-   off (D1). Hiding that row is a follow-up decision, not done
-   here.
+7. Resolved 2026-12-10: the Library Assistant toggle row is
+   removed from the account settings page
+   (`static/js/SettingsPage.jsx`), matching the assistant
+   being gated off (D1). The `libraryAssistantEnabled` prop
+   remains in `_account_settings_props` for other consumers.
 8. `DEBUG` defaults false in the operator template. The compose
    web service runs `runserver --insecure` so statics serve
    behind the localhost-bound proxy; a whitenoise/proxy static

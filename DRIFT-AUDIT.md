@@ -49,19 +49,19 @@ constant-time comparison. Done; see `DIVERGENCE.md` section 1.1.
 The same diff adds structlog exception logging in the v3 texts
 and ref views. No behavior change; inherited as-is.
 
-### 1.2 `reader/views.py` — canonical URL host now from DOMAIN_MODULES
+### 1.2 `reader/views.py` — canonical URL host now from DOMAIN_MODULES — ACCEPTED 2026-12-10
 
 `canonical_url` no longer hardcodes `www.sefaria.org` /
 `www.sefaria.org.il`. It derives the host from `DOMAIN_MODULES`
 via `get_redirect_domain_for_language`, and keeps only the
 `ven`/`vhe` query params in the canonical URL. For OpenSefer
 this is an improvement: canonical URLs now name our own host
-instead of Sefaria's. Decision needed only to confirm: accept
-inherited behavior (recommended), and verify in the live pass
-that canonical tags on reader pages carry the public host.
+instead of Sefaria's. Decision (2026-12-10): accept inherited
+behavior. Verified in the staging live pass: canonical tags on
+reader pages carry the public host.
 Note `TORAH_SPECIFIC` still gates the whole function.
 
-### 1.3 `reader/views.py` — account settings page rebuilt; developer settings added
+### 1.3 `reader/views.py` — account settings page rebuilt; developer settings added — ACCEPTED 2026-12-10
 
 `account_settings` (template page) became `settings_page`, a
 React page with account and developer tabs. Developer routes
@@ -69,14 +69,15 @@ React page with account and developer tabs. Developer routes
 `sefaria/urls_library.py`) exist but are gated by
 `DEVELOPER_SETTINGS_ENABLED = False` in `sefaria/settings.py`
 (new, section 2), so they 404. The settings page response is
-`xframe_options_deny`. Decision: keep developer settings off
-(the template does not enable them); confirm the new settings
-page renders in the live pass, including the Library Assistant
-toggle row, which now reads `libraryAssistantEnabled` from
-`_account_settings_props` even though the assistant is gated
-off in this fork (D1).
+`xframe_options_deny`. Decision (2026-12-10): accept the new
+settings page; developer settings stay off (the template does
+not enable them; `/settings/developer` 404s in the live pass).
+The Library Assistant toggle row is removed from the account
+tab, since the assistant is gated off in this fork (D1); the
+`libraryAssistantEnabled` prop stays in
+`_account_settings_props` for its other consumers.
 
-### 1.4 `templates/base.html` — design-system CSS now loads on every page
+### 1.4 `templates/base.html` — design-system CSS now loads on every page — ACCEPTED 2026-12-10
 
 Two new stylesheet links (`design-system/core.css`,
 `design-system/semantic.css`, served from
@@ -87,19 +88,20 @@ optional `?design_system=` preview loader restricted to
 hosts; our public host is not listed). The theme middleware
 injects `otzar.css` after upstream stylesheets, so cascade
 order still favors the theme, but the design-system tokens are
-new inputs to every page. Decision: accept, and check in the
-live pass that no token change shifts the Proof Sheet theme;
-confirm `node_modules/@sefaria/design-system` exists in the
-deployment image or the two links 404.
+new inputs to every page. Decision (2026-12-10): accept.
+Staging live pass: both design-system files serve 200 and
+`otzar.css` loads after them, so the theme wins the cascade.
+Visual token-shift check remains a browser pass.
 
-### 1.5 `sefaria/settings.py` — new middleware and context processor
+### 1.5 `sefaria/settings.py` — new middleware and context processor — ACCEPTED 2026-12-10
 
 `ApiCorsPreflightMiddleware` joined `MIDDLEWARE` (second
 position), and a `design_system` context processor joined
 `TEMPLATES`. The operator template appends the theme middleware
 to upstream's list, so both are inherited automatically.
-Decision: accept; no OpenSefer action. Flagged because
-middleware order is load-bearing for the theme injection.
+Decision (2026-12-10): accept; no OpenSefer action. Flagged
+because middleware order is load-bearing for the theme
+injection.
 
 ## 2. Behavioral changes inherited without a decision needed
 
