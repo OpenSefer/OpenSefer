@@ -14,9 +14,13 @@ divergence is a bug (see `FORK.md`).
   [PNSFR-9](https://wikiteq.atlassian.net/browse/PNSFR-9).
   Verified against `git diff 05822a4..HEAD` (90 files), not copied
   from the plan outline.
-- **Status:** Phases 1, 3, 4, 6, 7, 9, 10 are in the fork. Phases 2,
-  5, 8 are pending. They need decisions D4, D2, D1 (section 5).
-  Nothing in section 5 is done. Do not claim it is.
+- **Status:** Phases 1-7, 9, 10, 11 are in the fork. Decisions
+  D1, D2, D4 were made 2026-12-10 (section 5): the assistant is
+  out (D1), bilingual side-by-side is the default (D2), and the
+  operator settings ship as `deploy/local_settings.example.py`,
+  a template only (D4). Phase 8 (assistant) is dropped, not
+  pending. Phase 12 (retire the layer) waits on a live pass.
+  Pin-to-base drift is audited in `DRIFT-AUDIT.md`.
 
 ## 1. Upstream files the fork modifies directly
 
@@ -35,6 +39,16 @@ throughout, unless the entry says otherwise.
 | `semantic_search/models.py` | Both `VectorField` dimensions change 1536 to 1024 (`SemanticTextChunk`, `Vector`). | bge-m3 emits 1024-dim vectors. | 6, commit `626728019` |
 | `semantic_search/sql/schema.sql` | `vector(1536)` becomes `vector(1024)`. The `chunking_schemes` and `embedding_models` lookup descriptions now name the Otzar section chunker and bge-m3. | Same reason. The lookup rows must describe what actually runs. | 6, commit `626728019` |
 | `static/js/sefaria/sefaria.js` | `getDescriptions` guards the index lookup: `d[(Sefaria.index(keyName) || {}).collectiveTitle]`. One line, at line 2248. | A missing index threw on the first render of a connections panel. A missing index now falls through to the other fallbacks. No behaviour change when the data resolves. | 6, commit `3648bbec6` |
+| `reader/views.py` | `initialSettings.biLayout` defaults to `heLeft` (Hebrew left, English right) instead of `stacked`; the `biLayout` cookie a visitor sets still overrides and persists. `chatbot_access_props` always returns disabled and mints no chatbot token. | Decision D2 (side-by-side default for every visitor) and D1 (assistant out of this fork), 2026-12-10. | 5 / 2 |
+| `static/js/ReaderApp.jsx` | Fallback `initialSettings.biLayout` is `heLeft`, matching the server default. | Same D2 decision; the fallback must not reintroduce stacked. | 5 |
+| `sefaria/urls_library.py` | Library root route `path("", reader_views.home)` moved after `shared_patterns`, so the site package's `path("")` home page matches first and `/` serves it instead of redirecting to `/texts`. | Native home page; the middleware root claim stays removed. | 5 |
+| `static/js/NavSidebar.jsx` | Donation/catalogue sidebar modules removed; About module replaced with OpenSefer text; Learning Schedules composed as unlinked text from `static/js/parashah-ranges.json`. Marker `otzar-navsidebar-override-v5`. | Layer webpack wrapper landed as a native edit. | 5 |
+| `static/js/Misc.jsx` | `DonateLink` renders nothing. Marker `otzar-misc-override-v1`. | Removal, not retargeting (owner ruling 2026-11-11). | 5 |
+| `static/js/common/DropdownMenu.jsx` | System/Light/Dark display-mode toggle under the language toggle (`otzar-color-mode` localStorage contract). Marker `otzar-dropdownmenu-override-v1`. | Layer wrapper landed natively. | 5 |
+| `static/js/sefaria/strings.js` | About label re-pointed at `common.about`; title suffixes name OpenSefer; `otzar.display_mode*` keys added. Marker `otzar-strings-override-v3`. | Layer wrapper landed natively. | 5 |
+| `sefaria/system/context_processors.py` | `chatbot_user_token` never emits a chatbot script URL. | D1: no assistant service is configured and nothing may call one; upstream's fallback loads Sefaria's hosted bundle. | 2 |
+| `semantic_search/tests/semantic_search_test.py` | Mock vectors 1536 to 1024. | Local bge-m3 dimension; mocks must match the schema. | 6 follow-up |
+| `.gitignore` | Env files ignored; vendored ES plugin zips/jars excepted from `*.zip`/`*.jar`. | Secrets stay out; plugin provisioning is tracked. | 2 |
 
 ### 1.2 Brand surfaces (replaced in place)
 
@@ -78,6 +92,10 @@ layer files. The manifest view and route are unchanged: name
 | Theme | `static/otzar/otzar.css`, `static/otzar/load-otzar-css.js`, `static/otzar/pdf-link.js`, `static/otzar/fonts.md`, `static/otzar/logos/otzar-mark.png`, `static/otzar/logos/otzar-lockup.png` | 3, commit `dab525a46` |
 | Logo masters | `theme/logos/source/logo.png`, `theme/logos/source/logo-icon.png` | 4 |
 | Semantic search | `deploy/embedder/` (`Dockerfile`, `app.py`, `requirements.txt`) | 7, commit `d33949c67` |
+| Operator settings + compose | `deploy/local_settings.example.py` (template only; copy to gitignored `sefaria/local_settings.py`), `deploy/docker-compose.otzar.yml`, `deploy/es-plugins/`, `deploy/es-plugin-src/`, `deploy/es-plugins-manifest.json`, `deploy/install-es-plugins.sh` | 2 |
+| React data | `static/js/parashah-ranges.json` (computed calendar data) | 5 |
+| Semantic sanity check | `semantic_search/sanity_check.py` (1024-dim assertion) | 6 follow-up |
+| Drift audit | `DRIFT-AUDIT.md` | 11 follow-up |
 | Data tooling | `data/load-book.py`, `data/embed_library_local.py`, `data/generate-schedule.py`, `data/build-logos.py`, `data/build-ranges.mjs`, `data/tomer-devorah.metadata.json`, `data/fix_entity_search.py`, `data/README.md`, `data/automation/` (`stage_book.py`, `markup_to_html.py`, `otzar_ingest.py`, `embed_sweep.py`, `site_census.py`, `otzar_common.py`, `README.md`) | 9, commits `479850f66`, `78c05be4c` |
 | Components spec | `docs/arch_docs/otzar-components.md` | 10, commit `37bae54ad` |
 | This list and the runbook | `DIVERGENCE.md`, `RUNBOOK.md` | 11 |
@@ -85,15 +103,11 @@ layer files. The manifest view and route are unchanged: name
 Notes on the new files:
 
 - `sites/otzar/middleware.py` differs from the layer copy. The
-  root-path claim is removed. The fork serves the home page through
-  the URLconf once Phase 5 moves the root route (section 5). The
-  comment header in `middleware.py` already speaks of the native
-  route as done. That is wrong today: the move is Phase 5 work and
-  is still pending. See the flag in section 6.
+  root-path claim is removed; the fork serves the home page
+  through the URLconf (Phase 5 root-route move, section 5).
 - `sites/otzar/urls.py` and `sites/otzar/views.py` differ from the
   layer copies only in path references (`theme/` became
-  `static/otzar/`) and in the `urls.py` comment that records the
-  pending Phase 5 root-route move.
+  `static/otzar/`) and root-route comments.
 - `static/otzar/otzar.css` differs from the layer `theme/otzar.css`
   only in the same path references (3 lines).
 - `static/otzar/load-otzar-css.js`, `static/otzar/pdf-link.js`, and
@@ -105,8 +119,8 @@ Notes on the new files:
   path fix: `markup-to-html.py` is cited at its real path,
   `data/automation/markup_to_html.py`.
 - `data/build-ranges.mjs` arrived with the Phase 9 data tooling.
-  It produces `overrides/parashah-ranges.json`, which Phase 5
-  consumes. The ranges file itself is still pending (section 5).
+  It produces `static/js/parashah-ranges.json`, which the
+  NavSidebar Learning Schedules module consumes (Phase 5).
 - `data/fix_entity_search.py` is a rewrite from the `data/README.md`
   spec (section 6). No copy of the original exists in either repo.
 - Brand art exists twice in the fork: the upstream paths in
@@ -124,95 +138,57 @@ Notes on the new files:
 - `templates/base.html` — the theme arrives through the middleware,
   not through a template edit.
 - `sites/sefaria`, `sites/generic`, `sites/s4d` — untouched.
-- `sefaria/settings.py` — the operator file carries the delta
-  (Phase 2, pending).
+- `sefaria/settings.py` — the operator template
+  (`deploy/local_settings.example.py`, copied to the gitignored
+  `sefaria/local_settings.py`) carries the delta.
 - `sefaria/image_generator.py` — only its input files change
   (section 1.2).
-- `reader/views.py` — the `biLayout` default change is pending
-  (decision D2, section 5).
-- `sefaria/urls_library.py` — the root-route move is pending
-  (Phase 5, section 5).
-- `semantic_search/tests/semantic_search_test.py` — untouched, but
-  its mocks still use 1536-dim vectors (section 6).
 
 ## 4. What the fork base already changed (drift, not our work)
 
 Upstream moved between the layer pin `a217954` and the fork base
-`05822a4`. The fork inherits these changes. They are not Otzar
-divergences, but the Otzar work depends on them.
+`05822a4`. The full audit for layer-touched files is
+`DRIFT-AUDIT.md`. Headlines: the knn-search Bearer check was
+removed upstream and is restored here (section 1.1); canonical
+URLs now derive their host from `DOMAIN_MODULES`; the account
+settings page was rebuilt with a gated developer tab;
+design-system CSS loads on every page; a CORS preflight
+middleware joined the stack. The guarded `getDescriptions` line
+sits at line 2248 at the base, not 2240 as at the pin.
 
-- `api/views.py`: upstream removed the Bearer-token auth check from
-  `KnnSearch.post` between the pin and the base. The endpoint now
-  takes no `Authorization` header. The layer
-  `semantic-search/README.md` still says auth is upstream's Bearer
-  token. That statement is stale at the fork base. Any caller that
-  sends the token gets the same answer as one that does not. The
-  fork restores the check as a recorded divergence (section 1.1),
-  per the PNSFR-9 decision of 2026-12-10.
-- `static/js/sefaria/sefaria.js`: the guarded line sits at line
-  2248 at the fork base, not 2240 as at the pin.
+## 5. Decisions D1, D2, D4 (2026-12-10) and what remains
 
-## 5. Pending work (never claim it done)
-
-### Phase 2 — Operator settings and compose (decision D4)
-
-- `deploy/local_settings.py` does not exist yet. Build it from
-  `sefaria/local_settings_example.py` plus the six blocks in the
-  layer `deploy/local-settings-additions.py`. Secrets come from
-  environment files only. Never commit a real value.
-- `deploy/docker-compose.otzar.yml` does not exist yet. Fold the
-  layer file into the fork. Keep the service set: web, node, db,
-  cache, elasticsearch, pgvector, embedder. Fix the embedder build
-  path to the fork path (`deploy/embedder`).
-- The ES plugin provisioning (`deploy/es-plugins/`,
-  `deploy/es-plugins-manifest.json`,
-  `deploy/install-es-plugins.sh`, `deploy/es-plugin-src/`) moves
-  with the compose file.
-- The remote-config rows, the `CHATBOT_*` settings, and the
-  `DEBUG` off-switch are recorded in `RUNBOOK.md`. The operator
-  file itself is still pending.
-- Decision D4: confirm the committed operator template before
-  Phase 2 starts.
-
-### Phase 5 — React overrides as native edits (decision D2)
-
-- `static/js/NavSidebar.jsx`: filter SupportSefaria and SponsorADay
-  out of the sidebar modules. Keep the composed Learning Schedules
-  module. Uses `overrides/parashah-ranges.json` (computed by
-  `data/build-ranges.mjs` / `data/generate-schedule.py`).
-- `static/js/Misc.jsx`: `DonateLink` renders nothing (user ruling,
-  2026-11-11).
-- `static/js/common/DropdownMenu.jsx`: add the System, Light, Dark
-  display-mode control under the language toggle. LocalStorage key
-  `otzar-color-mode`.
-- `static/js/sefaria/strings.js`: re-point `header.about_sefaria`
-  at upstream `common.about`. Add the `otzar.display_mode` keys.
-- `sefaria/urls_library.py`: move `path("", reader_views.home)` to
-  after the shared_patterns include, so the package `path("")`
-  matches first. Until this lands, `/` redirects to `/texts` and
-  the package home page is not served at `/`.
-- Delete the webpack-alias lane: `overrides/webpack.config.otzar.js`
-  and the otzar-overrides copy step. Build with the stock config.
-- Decision D2: set `biLayout` to side-by-side by default in
-  `reader/views.py` `initialSettings`. The Proof Sheet design
-  assumes facing columns. The reader menu still lets a visitor
-  switch back.
-
-### Phase 8 — Library Assistant, Django side only (decision D1)
-
-- The fork carries only the Django side: the `CHATBOT_*` settings
-  in the operator file, the chatbot bundle URL wiring, and the
-  remote-config rows. Those settings are pending with Phase 2.
-- The ai-chatbot service itself is a separate repo. Its seven
-  patches, four prompt files, compose file, and deploy script do
-  NOT move into this fork. They stay a patch-and-deploy assembly
-  against `Sefaria/ai-chatbot` at the pin in
-  `assistant/upstream.pin`.
-- Decision D1: where that assembly lives after the layer retires
-  (keep the layer repo as the assistant home, move it to a small
-  new repo, or keep it in the fork under a clearly marked
-  directory). Recommendation in the plan: keep the layer repo as
-  the assistant home for now.
+- **D4 — operator settings:** committed as a template only,
+  `deploy/local_settings.example.py`. The real
+  `sefaria/local_settings.py` stays gitignored and is derived
+  from live settings by the operator. Template rules: OpenSefer
+  blocks and env-var names only, no secret values, unused
+  upstream integrations dropped, secrets from environment only
+  with fail-closed required secrets, `DEBUG` from environment
+  default false. Phase 2 compose and ES plugin provisioning
+  landed with it.
+- **D2 — bilingual default:** `biLayout` defaults to `heLeft`
+  (side-by-side, Hebrew left) for every visitor in
+  `reader/views.py` `initialSettings` and the ReaderApp
+  fallback. A visitor's own choice writes the `biLayout`
+  cookie and overrides the default. Narrow panels still force
+  stacked below 500px panel width (`ReaderPanel.currentLayout`);
+  single-language panels do not use `biLayout`. Mobile widths
+  and single-language texts still need the live pass.
+- **D1 — assistant out:** no assistant patches, prompts, or
+  service settings in this fork or the template. The widget is
+  gated off in code (`chatbot_access_props` disabled,
+  `chatbot_user_token` emits no script URL), so nothing calls a
+  chatbot service. Phase 8 is dropped. The layer `assistant/`
+  tree stays in the layer repo; its future home is not this
+  fork's problem.
+- **Phase 5** native edits landed (section 1.1). The
+  webpack-alias lane is gone: the stock
+  `node/webpack.config.js` builds the bundles, and the override
+  markers survive as greppable strings in the native files.
+- **Remaining:** Phase 12 (retire layer machinery) waits on the
+  live pass. Nothing here was verified against a live instance
+  in this VM.
 
 ## 6. Known gaps and flags
 
@@ -220,10 +196,8 @@ These are open. They are not silent defaults.
 
 1. `static/otzar/otzar.css` holds 163 `!important` occurrences,
    not just the two named exceptions (nav `.textLinks` hide,
-   `.linkCount` hide). The plan said to keep only the two named
-   exceptions. The file as moved carries 163. Treat any new
-   `!important` as a named exception with a comment. Do not add
-   more without naming it.
+   `.linkCount` hide). Treat any new `!important` as a named
+   exception with a comment. Do not add more without naming it.
 2. No Hebrew wordmark lockup exists. Hebrew UI serves the Latin
    `OPENSEFER` lockup everywhere. That is a gap, not a design
    choice.
@@ -231,43 +205,42 @@ These are open. They are not silent defaults.
    No copy of the original was recoverable. It was not run against
    a live instance. The first live run must check the counts it
    prints before the result is trusted.
-4. `data/automation/otzar_ingest.py` step 4 calls
-   `/app/otzar-data/links-pilot/apply_alt_titles.py`. That script
-   exists in neither repo. The ingest step fails until the script
-   exists or the step is removed.
-5. `semantic_search/tests/semantic_search_test.py` still uses
-   1536-dim mock vectors. The test file is upstream's and is
-   untouched. The mocks feed mocked embedders, so the dimension
-   does not matter on the mocked path. Any test that passes a real
-   1536-dim vector to a `VectorField` now fails against the
-   1024-dim schema.
-6. `LocalEmbedder` docstring says it implements the same surface
-   as `GeminiEmbedder`. That is true for `embed_text` and
-   `embed_texts` only. It does not copy the retry and backoff
-   behaviour. A local embedder failure raises at once. The
-   docstring overstates parity.
-7. Upstream removed the Bearer-token auth check from
-   `KnnSearch.post` (section 4). The fork restores it (section 1.1).
-   The live pass must confirm the staging settings set
+4. `data/automation/otzar_ingest.py` step 4 calls a links-pilot
+   `apply_alt_titles.py` that exists in neither repo. The step
+   is now explicitly guarded: it logs a SKIP and ingest
+   continues; alternate titles are not re-applied until the
+   script is supplied. Supplying it at
+   `<data-dir>/links-pilot/apply_alt_titles.py` re-enables the
+   step with no code change.
+5. The knn-search Bearer check is restored (section 1.1). The
+   live pass must confirm the deployment environment sets
    `SEMANTIC_SEARCH_API_TOKEN`, or every request gets a 401 by
-   design.
-8. `sites/otzar/middleware.py` says the fork routes `/` natively.
-   That is not true yet. The root-route move is Phase 5 work
-   (section 5). Until it lands, `/` redirects to `/texts`. The
-   comment needs a fix in the Phase 5 change.
-9. `semantic-search/sanity_check.py` from the layer has no fork
-   copy. The Phase 6 plan cites a semantic-search sanity check.
-   The script that runs it is not in the fork. Carry it in with
-   Phase 6 follow-up or write the check from the layer README.
-10. Two removals already in `otzar.css` stay removed: the blank
-    margin-column block and the facing-columns float block (both
-    removed 2026-11-11). Do not restore either silently. Facing
-    columns are governed by the reader `biLayout` setting (decision
-    D2, section 5).
-11. `deploy/embedder` has no health or readiness gate in the
-    compose file yet, because the compose file itself is Phase 2
-    work. The service exposes `GET /health` and reports its
-    dimension at runtime.
+   design. The operator template fails closed at boot without
+   it, so a missing token is loud, not silent.
+6. Two removals already in `otzar.css` stay removed: the blank
+   margin-column block and the facing-columns float block (both
+   removed 2026-11-11). Do not restore either silently. Facing
+   columns are governed by the reader `biLayout` setting, now
+   defaulting to side-by-side (D2, section 5). Note the theme
+   also pairs columns inside stacked bilingual at >=1024px;
+   whether that stacked-scoped pairing should retire now that
+   the default is heLeft is a live-pass design check.
+7. The settings page still shows a Library Assistant toggle
+   (upstream `SettingsPage`) even though the assistant is gated
+   off (D1). Hiding that row is a follow-up decision, not done
+   here.
+8. `DEBUG` defaults false in the operator template. The compose
+   web service runs `runserver --insecure` so statics serve
+   behind the localhost-bound proxy; a whitenoise/proxy static
+   plan should replace that before any wider exposure
+   (`RUNBOOK.md` section 8).
+
+Resolved since the Phase 11 list: 1536-dim test mocks (now
+1024), `LocalEmbedder` docstring parity overstatement (fixed),
+middleware root-route comment (root route landed, comment
+corrected), missing sanity check (carried to
+`semantic_search/sanity_check.py`), embedder health gate
+(compose healthcheck added).
 
 ## 7. Layer-file accounting
 
@@ -289,30 +262,30 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `PIN` | Historical | Superseded by the fork-base and layer-pin lines at the top of this file. |
 | `preview.html` | Historical | Layer preview page. No fork use. |
 | `arranger/arranger.js` | Dropped | Shelved. Lanes 4 and 6 superseded it. Its three hide entries are disabled. Its only enabled entry is the mode-toggle hook, which the middleware and the DropdownMenu override already cover. Do not install it. |
-| `assistant/ARCHITECTURE.md` | Pending (Phase 8, D1) | Assistant home decision. |
-| `assistant/deploy-assistant.sh` | Pending (Phase 8, D1) | Same. |
-| `assistant/docker-compose.otzar.yml` | Pending (Phase 8, D1) | Same. |
-| `assistant/env.template` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/README.md` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0001-local-prompt-source.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0002-restrict-builtin-tools.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0003-guardrail-fence-and-control-chars.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0004-validator-own-host-gate.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0005-widget-colour-tokenisation.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0006-docked-mode-geometry-tokens.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/patches/0007-front-door-campaign.patch` | Pending (Phase 8, D1) | Same. |
-| `assistant/prompts/core.md` | Pending (Phase 8, D1) | Same. |
-| `assistant/prompts/guardrail.md` | Pending (Phase 8, D1) | Same. |
-| `assistant/prompts/response_format.md` | Pending (Phase 8, D1) | Same. |
-| `assistant/prompts/router.md` | Pending (Phase 8, D1) | Same. |
-| `assistant/upstream.pin` | Pending (Phase 8, D1) | Same. |
+| `assistant/ARCHITECTURE.md` | Dropped (D1) | Assistant out of this fork (D1); stays in layer repo. |
+| `assistant/deploy-assistant.sh` | Dropped (D1) | Same. |
+| `assistant/docker-compose.otzar.yml` | Dropped (D1) | Same. |
+| `assistant/env.template` | Dropped (D1) | Same. |
+| `assistant/patches/README.md` | Dropped (D1) | Same. |
+| `assistant/patches/0001-local-prompt-source.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0002-restrict-builtin-tools.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0003-guardrail-fence-and-control-chars.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0004-validator-own-host-gate.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0005-widget-colour-tokenisation.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0006-docked-mode-geometry-tokens.patch` | Dropped (D1) | Same. |
+| `assistant/patches/0007-front-door-campaign.patch` | Dropped (D1) | Same. |
+| `assistant/prompts/core.md` | Dropped (D1) | Same. |
+| `assistant/prompts/guardrail.md` | Dropped (D1) | Same. |
+| `assistant/prompts/response_format.md` | Dropped (D1) | Same. |
+| `assistant/prompts/router.md` | Dropped (D1) | Same. |
+| `assistant/upstream.pin` | Dropped (D1) | Same. |
 | `components/README.md` | Spec/doc | `docs/arch_docs/otzar-components.md` (Phase 10). Spec with stub service contracts. No backend exists. |
 | `data/README.md` | Reimplemented | `data/README.md` (Phase 9). Stale path fixed. |
 | `data/automation/README.md` | Reimplemented | `data/automation/README.md` (Phase 9). |
 | `data/automation/embed_sweep.py` | Reimplemented | `data/automation/embed_sweep.py` (Phase 9). |
 | `data/automation/markup_to_html.py` | Reimplemented | `data/automation/markup_to_html.py` (Phase 9). |
 | `data/automation/otzar_common.py` | Reimplemented | `data/automation/otzar_common.py` (Phase 9). |
-| `data/automation/otzar_ingest.py` | Reimplemented | `data/automation/otzar_ingest.py` (Phase 9). Step 4 calls a script that exists in neither repo (section 6, flag 4). |
+| `data/automation/otzar_ingest.py` | Reimplemented | `data/automation/otzar_ingest.py` (Phase 9). Step 4 links-pilot script exists in neither repo; step is guarded with an explicit SKIP (section 6, flag 4). |
 | `data/automation/site_census.py` | Reimplemented | `data/automation/site_census.py` (Phase 9). |
 | `data/automation/stage_book.py` | Reimplemented | `data/automation/stage_book.py` (Phase 9). |
 | `data/build-logos.py` | Reimplemented | `data/build-logos.py` (Phase 9). |
@@ -323,44 +296,44 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `data/tomer-devorah.metadata.json` | Reimplemented | `data/tomer-devorah.metadata.json` (Phase 9). |
 | `deploy/apache-otzar.rabbihecht.com.conf` | Dropped | Deployment-specific. The Apache vhost and the TLS certificates stay host-side. They do not move into the fork. |
 | `deploy/deploy-layer.sh` | Dropped | Retired in Phase 12. The fork needs no deploy-time patch application. Do not carry the machinery forward. |
-| `deploy/docker-compose.otzar.yml` | Pending (Phase 2, D4) | Fork compose file. |
+| `deploy/docker-compose.otzar.yml` | Reimplemented | Fork compose file. |
 | `deploy/embedder/Dockerfile` | Reimplemented | `deploy/embedder/Dockerfile` (Phase 7). |
 | `deploy/embedder/app.py` | Reimplemented | `deploy/embedder/app.py` (Phase 7). |
 | `deploy/embedder/requirements.txt` | Reimplemented | `deploy/embedder/requirements.txt` (Phase 7). |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/named_components.json` | Pending (Phase 2, D4) | ES plugin provisioning moves with the compose file. |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/sefaria-naive-lemmatizer-less-prefixes-v1.1.6.jar` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/stable-plugin-descriptor.properties` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer/named_components.json` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer/sefaria-naive-lemmatizer-v1.1.6.jar` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugin-src/sefaria-naive-lemmatizer/stable-plugin-descriptor.properties` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugins-manifest.json` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugins/sefaria-naive-lemmatizer-less-prefixes-v1.1.6.zip` | Pending (Phase 2, D4) | Same. |
-| `deploy/es-plugins/sefaria-naive-lemmatizer-v1.1.6.zip` | Pending (Phase 2, D4) | Same. |
-| `deploy/install-es-plugins.sh` | Pending (Phase 2, D4) | Same. |
-| `deploy/local-settings-additions.py` | Pending (Phase 2, D4) | Source for the `deploy/local_settings.py` template. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/named_components.json` | Reimplemented | ES plugin provisioning moves with the compose file. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/sefaria-naive-lemmatizer-less-prefixes-v1.1.6.jar` | Reimplemented | Same. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer-less-prefixes/stable-plugin-descriptor.properties` | Reimplemented | Same. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer/named_components.json` | Reimplemented | Same. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer/sefaria-naive-lemmatizer-v1.1.6.jar` | Reimplemented | Same. |
+| `deploy/es-plugin-src/sefaria-naive-lemmatizer/stable-plugin-descriptor.properties` | Reimplemented | Same. |
+| `deploy/es-plugins-manifest.json` | Reimplemented | Same. |
+| `deploy/es-plugins/sefaria-naive-lemmatizer-less-prefixes-v1.1.6.zip` | Reimplemented | Same. |
+| `deploy/es-plugins/sefaria-naive-lemmatizer-v1.1.6.zip` | Reimplemented | Same. |
+| `deploy/install-es-plugins.sh` | Reimplemented | Same. |
+| `deploy/local-settings-additions.py` | Reimplemented | Source for the `deploy/local_settings.example.py` template (D4). |
 | `deploy/patches/0001-client-getdescriptions-guard.patch` | Reimplemented | Applied as a commit in `static/js/sefaria/sefaria.js` (Phase 6). The patch file itself retires in Phase 12. |
 | `deploy/patches/README.md` | Historical | Patch record. The patch is a commit now. |
 | `deploy/systemd/otzar-embed-sweep.service` | Dropped | Operator-side. The systemd timers stay host-side. The fork carries the scripts. The host carries the timers. |
 | `deploy/systemd/otzar-embed-sweep.timer` | Dropped | Same. |
 | `deploy/systemd/otzar-ingest.service` | Dropped | Same. |
 | `deploy/systemd/otzar-ingest.timer` | Dropped | Same. |
-| `overrides/DropdownMenu.jsx` | Pending (Phase 5, D2) | Native edit to `static/js/common/DropdownMenu.jsx`. |
-| `overrides/Misc.jsx` | Pending (Phase 5, D2) | Native edit to `static/js/Misc.jsx`. |
-| `overrides/NavSidebar.jsx` | Pending (Phase 5, D2) | Native edit to `static/js/NavSidebar.jsx`. |
-| `overrides/parashah-ranges.json` | Pending (Phase 5, D2) | Computed data. Produced by `data/build-ranges.mjs` / `data/generate-schedule.py`. |
-| `overrides/strings.js` | Pending (Phase 5, D2) | Native edit to `static/js/sefaria/strings.js`. |
+| `overrides/DropdownMenu.jsx` | Reimplemented | Native edit to `static/js/common/DropdownMenu.jsx`. |
+| `overrides/Misc.jsx` | Reimplemented | Native edit to `static/js/Misc.jsx`. |
+| `overrides/NavSidebar.jsx` | Reimplemented | Native edit to `static/js/NavSidebar.jsx`. |
+| `overrides/parashah-ranges.json` | Reimplemented | Computed data at `static/js/parashah-ranges.json`. Produced by `data/build-ranges.mjs` / `data/generate-schedule.py`. |
+| `overrides/strings.js` | Reimplemented | Native edit to `static/js/sefaria/strings.js`. |
 | `overrides/webpack.config.otzar.js` | Dropped | The webpack-alias lane is deleted in Phase 5. The stock config builds the bundles. |
 | `semantic-search/0001-local-embedder.patch` | Reimplemented | Applied as commits (Phase 6). The patch file retires in Phase 12. |
 | `semantic-search/README.md` | Historical | Design record. The live rules are in `RUNBOOK.md` and section 1.1. One claim in it is stale (Bearer auth, section 4). |
 | `semantic-search/patches/0001-local-embedder.patch` | Reimplemented | Same patch as the top-level copy. Applied as commits (Phase 6). |
-| `semantic-search/sanity_check.py` | Pending | No fork copy yet (section 6, flag 9). Carry it in or write the check from the layer README. |
+| `semantic-search/sanity_check.py` | Reimplemented | `semantic_search/sanity_check.py`, updated for 1024 dims. |
 | `sites/otzar/__init__.py` | Reimplemented | `sites/otzar/__init__.py` (Phase 1). |
 | `sites/otzar/categories.py` | Reimplemented | `sites/otzar/categories.py` (Phase 1). Kabbalah and Mussar only. |
 | `sites/otzar/locale/en/LC_MESSAGES/django.mo` | Reimplemented | Regenerated from the `.po` file. Byte-identical to the layer file. |
 | `sites/otzar/locale/en/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/en/LC_MESSAGES/django.po` (Phase 1). |
 | `sites/otzar/locale/he/LC_MESSAGES/django.mo` | Reimplemented | Regenerated from the `.po` file. Byte-identical to the layer file. |
 | `sites/otzar/locale/he/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/he/LC_MESSAGES/django.po` (Phase 1). |
-| `sites/otzar/middleware.py` | Reimplemented | `sites/otzar/middleware.py` (Phase 1). Root-path claim removed. See the flag in section 6. |
+| `sites/otzar/middleware.py` | Reimplemented | `sites/otzar/middleware.py` (Phase 1). Root-path claim removed; root route native (Phase 5). |
 | `sites/otzar/pdfs.py` | Reimplemented | `sites/otzar/pdfs.py` (Phase 1). |
 | `sites/otzar/site_settings.py` | Reimplemented | `sites/otzar/site_settings.py` (Phase 1). Key set matches `sites/s4d` at the fork base. |
 | `sites/otzar/static/icons/library/apple-touch-icon.png` | Reimplemented | `sites/otzar/static/icons/library/apple-touch-icon.png` (Phase 1). |
@@ -396,7 +369,24 @@ carried, with a reason), **Pending** (a later phase carries it),
 Nothing is silently left behind. Count: 112 layer files, 112 rows
 above.
 
-## 8. Phase 11 verification record (2026-12-09, this VM)
+## 8. Verification record
+
+### 2026-12-10 follow-up (D1/D2/D4, this VM, static only)
+
+- `py_compile` on every changed Python file; `node --check` on
+  `static/js/sefaria/strings.js`. JSX files have no local
+  parser in this VM (no node_modules), so JSX syntax is
+  unverified beyond careful diff review; CI must confirm.
+- Compose YAML parses. ES plugin zips/jars byte-copied from the
+  layer. Template fail-closed paths and assistant-off gates
+  verified by reading, not by booting Django (no Django/Mongo/
+  ES in this VM).
+- Not verified live: boot, home page at `/`, side-by-side
+  default at desktop/mobile widths, single-language texts,
+  bundle markers, knn-search with token, assistant absence in
+  rendered pages. All need the live pass.
+
+### Phase 11 record (2026-12-09, this VM)
 
 Static checks only. No live instance exists in this VM, so no boot,
 no `collectstatic`, and no headless-browser check ran. Those stay
@@ -442,13 +432,13 @@ Not verified (needs a live instance):
 - Boot with `SITE_PACKAGE = "sites.otzar"`. Home page, `/about`,
   `/terms`, `/privacy-policy`, `/updates`, `/site.webmanifest`,
   `/pdfs/index.json`, page titles.
-- Reader, search (including semantic search), Library Assistant,
+- Reader, search (including semantic search), assistant absence,
   edition-PDF links, static pages, against the Phase 0 census.
 - Headless-browser probes from `LIVE-VERIFICATION.md` (home,
   reader, `/texts`, `/calendars`, static pages, local and public).
   Zero page errors.
-- Bundle grep for the override markers (Phase 5 work is pending,
-  so there are no markers to grep yet).
+- Bundle grep for the override markers (Phase 5 markers now
+  exist in the native files; bundles not built in this VM).
 - The full embed pass and a Hebrew and an English
   `/api/knn-search` probe with real results.
 - A dry-run `load-book.py` on a staged book.

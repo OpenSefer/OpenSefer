@@ -6,10 +6,10 @@ rules (`SETTINGS.md`, `data/README.md`,
 `semantic-search/README.md`). The layer repo stays the historical
 record. This file is the live one.
 
-Status: the fork is not yet bootable as OpenSefer. Phase 2 (operator
-settings and compose) is pending. Every step below that needs Phase 2
-says so. Do not run a step whose dependency is pending and expect it
-to work.
+Status: Phases 1-7, 9-11 are in the fork (decisions D1/D2/D4,
+2026-12-10). The stack is designed to boot from a stock checkout
+plus operator env secrets, but no live boot has verified it yet.
+Treat first boot as a verification step, not a formality.
 
 ## 1. What this stack is
 
@@ -23,9 +23,9 @@ to work.
   BAAI/bge-m3 (1024-dim, L2-normalized, CPU only). It serves the
   query path and the batch embed job. One model serves both sides.
   Different models' vectors are incomparable.
-- **Assistant:** the Library Assistant (ai-chatbot) is a separate
-  repo. This fork carries only the Django-side settings. See
-  section 7.
+- **Assistant:** out of this fork (decision D1). No assistant
+  service, patches, prompts, or settings are carried, and the
+  widget is gated off in code. See section 7.
 
 ## 2. First setup (fresh host)
 
@@ -35,84 +35,59 @@ Check out this fork at the branch that holds the Otzar work. The
 work lands as one branch per phase. Do not deploy from a branch
 that is mid-phase.
 
-### 2.2 Write the operator file — PENDING (Phase 2, decision D4)
+### 2.2 Write the operator file
 
-`deploy/local_settings.py` does not exist yet. Build it from
-`sefaria/local_settings_example.py` plus the six blocks in the
-layer `deploy/local-settings-additions.py`. Apply the layer blocks
-as direct settings where the value is fully ours. Keep the append
-pattern only where it still earns its place (the `MIDDLEWARE`
-append for the theme middleware).
+The committed file is a template only (decision D4):
 
-Carry these blocks over:
+```sh
+cp deploy/local_settings.example.py sefaria/local_settings.py
+```
 
-- Block 1: `MIDDLEWARE` append (theme middleware).
-- Block 2: `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` for the
-  public hostname.
-- Block 4: `SEARCH_URL = "http://elasticsearch:9200"`.
-- Block 5: `TEMPLATES` `DIRS` prepend (the package templates stay
-  in one place).
-- Block 6: `OTZAR_PDF_DIR = "/app/otzar-pdfs"`.
+`sefaria/local_settings.py` is gitignored. The operator derives
+the real file from live settings; the template carries the
+OpenSefer blocks (theme middleware append, public host,
+`SEARCH_URL` on the compose network, template `DIRS` prepend,
+`OTZAR_PDF_DIR`, `SITE_PACKAGE = "sites.otzar"`,
+`SEMANTIC_EMBEDDER_BACKEND = "local"`) and env-var names only.
+Unused upstream integrations are dropped. `DOMAIN_MODULES`
+library and voices both point at the public host; keep the
+voices key (`sefaria/hosts.py` indexes it unguarded).
+`DEBUG` comes from the environment and defaults to false
+(section 8).
 
-Delete Block 3 (`STATICFILES_DIRS` shadowing). The logo files are
-tracked files at their real paths now. Shadowing has no job left.
+### 2.3 Compose file
 
-Apply the two body edits:
+`deploy/docker-compose.otzar.yml`, run from the repo root:
 
-- `DOMAIN_MODULES` library and voices both point at the public
-  host for `en` and `he`. Keep the voices key. `sefaria/hosts.py`
-  indexes it with no guard. Removing it crash-loops web.
-- `CHATBOT_USE_LOCAL_SCRIPT = False`.
+```sh
+docker compose -f deploy/docker-compose.otzar.yml up
+```
 
-Keep `DEBUG = True` for now. The user ruled that it stays on.
-See section 8 for the off-switch. Do not flip it in this task.
-
-### 2.3 Compose file — PENDING (Phase 2, decision D4)
-
-`deploy/docker-compose.otzar.yml` does not exist yet. Fold the
-layer file into the fork. Keep the service set: web, node, db,
-cache, elasticsearch, pgvector, embedder. Fix the embedder build
-path to the fork path (`deploy/embedder`).
-
-Service notes (from the layer compose file):
-
-- `web` builds from this fork. It publishes only
-  `127.0.0.1:8090:8000`. It mounts the checkout at `/app` and the
-  data directory read-only at `/app/otzar-data`.
-- `node` runs the SSR server bundle (`node:20-bookworm`).
-- `db` is `mongo:4.4`. No published port, no auth (network-only).
-- `cache` is Redis. No published port.
-- `elasticsearch` is `docker.elastic.co/elasticsearch/elasticsearch:8.8.2`.
-  Single-node, security off, 512 MiB heap inside a 1.5 GiB cap.
-  Volumes `es-data` and `es-plugins`. No published port.
-- `pgvector` is `pgvector/pgvector:pg16`. Volume `pgvector-data`.
-  No published port.
+Service set: web, node, db, cache, elasticsearch, pgvector,
+embedder (with a `/health` healthcheck). Only web publishes a
+port (`127.0.0.1:8090:8000`). The checkout mounts at `/app`;
+book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
+`OTZAR_PDF_HOST_DIR` (defaults `../../otzar-data`,
+`../../otzar-pdfs`). There is no chatbot service or env file.
 
 Host prerequisite: Elasticsearch wants `vm.max_map_count`
-1048576. The live VPS is an OpenVZ container and the value cannot
-be raised from inside. With single-node discovery the check is a
-startup warning, not a failure. The node runs green at 65530.
+1048576. With single-node discovery the check is a startup
+warning, not a failure. On a fresh host run
+`deploy/install-es-plugins.sh` before first start (section 4.1).
 
 ### 2.4 Secrets — environment only
 
-Secrets never enter the repo. `SECRET_KEY`, the JWT signing key,
-chatbot secrets, pgvector credentials, and tokens come from
-environment files on the host only. The operator file reads them
-with `os.environ.get`. Never commit a real value.
+Secrets never enter the repo. Required in the deployment
+environment, no defaults, fail closed at boot when missing:
+`SECRET_KEY`, `JWT_SIGNING_KEY`, `SEMANTIC_SEARCH_API_TOKEN`,
+`PGVECTOR_PASSWORD`. Pass them via a host-side env file
+(`docker compose --env-file ...`, mode 600, gitignored) or the
+shell. Never commit a real value.
 
-Known env files on the live host (VPS only, mode 600):
-
-- The web env file: `CHATBOT_API_BASE_URL`,
-  `CHATBOT_USER_ID_SECRET`, `SEMANTIC_SEARCH_API_TOKEN`.
-- `.otzar-semantic.env`: the `PGVECTOR_*` credentials for the
-  `vector_db` Django alias, plus `SEMANTIC_EMBEDDER_BACKEND`
-  (`local`) and `LOCAL_EMBEDDER_URL`
-  (`http://embedder:8000`).
-
-Known wart: `SECRET_KEY` and the JWT signing key are still the
-example file's placeholder strings. Rotating them invalidates all
-sessions. That rotation is a separate decision, not part of this
-runbook.
+Known wart on the live host: `SECRET_KEY` and the JWT signing
+key were the example file's placeholder strings. Rotating them
+invalidates all sessions. That rotation is a separate decision,
+not part of this runbook.
 
 ## 3. Fresh-database checklist
 
@@ -128,9 +103,9 @@ Create exactly two rows (Django admin or shell on the live DB):
 | `feature.chatbot.anonymous_enabled` | `false` | bool |
 | `feature.chatbot.anonymous_free_answers` | `2` | int |
 
-Without the first row, the Library Assistant returns for
-anonymous visitors. The gate defaults to on. Without the second
-row, the code default applies instead of 2 free answers.
+These rows are now belt-and-braces only: the assistant is gated
+off in code (D1), so no widget loads with or without them. Keep
+the rows anyway; they document intent if the gate ever lifts.
 
 ### 3.2 Entity-search standing step
 
@@ -245,16 +220,15 @@ setting were flipped back to `gemini`, the API would 503 again
 ```sh
 curl -s http://127.0.0.1:8090/api/knn-search \
   -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $SEMANTIC_SEARCH_API_TOKEN" \
   -d '{"query": "חסד", "result_limit": 3}'
 ```
 
-Note: upstream removed the Bearer-token auth check from
-`KnnSearch.post` between the layer pin and the fork base
-(`DIVERGENCE.md` section 4). The endpoint takes no
-`Authorization` header at the fork base. The layer
-`semantic-search/README.md` still shows a Bearer token. That
-statement is stale. Send the token or not; the answer is the
-same.
+The Bearer check is restored in this fork (upstream removed it;
+`DIVERGENCE.md` section 1.1). No token or a wrong token gets
+401. An unset token fails closed. Also run the embedder sanity
+check: `python semantic_search/sanity_check.py
+http://embedder:8000` from inside the compose network.
 
 A Hebrew query and an English query should return real results.
 A nonsense query should return 200 with zero hits.
@@ -349,61 +323,48 @@ fork. The fork carries the scripts. The host carries the timers.
 
 - `data/automation/otzar_ingest.py`: 15-minute ingest poll.
   Publish first, embed later (the embed is the slow step; the
-  nightly sweep backfills). Flag: step 4 calls
-  `/app/otzar-data/links-pilot/apply_alt_titles.py`, which exists
-  in neither repo. The ingest step fails until that script exists
-  or the step is removed.
+  nightly sweep backfills). Step 4 (links-pilot alt titles) is
+  guarded: the script exists in neither repo, so the step logs
+  an explicit SKIP and ingest continues. Alternate titles are
+  not re-applied until the script is supplied.
 - `data/automation/embed_sweep.py`: nightly embed sweep at 03:30
   America/New_York.
 - The systemd units (`otzar-ingest.service` / `.timer`,
   `otzar-embed-sweep.service` / `.timer`) stay operator-side.
   They are not fork files.
 
-## 7. Library Assistant — what this fork does and does not do
+## 7. Library Assistant — out of this fork (D1)
 
-The fork carries only the Django side: the `CHATBOT_*` settings
-in the operator file, the chatbot bundle URL wiring, and the
-remote-config rows (section 3.1). Those settings are pending with
-Phase 2.
+No assistant patches, prompts, service, or settings live in this
+fork. The widget is gated off in code: `chatbot_access_props`
+always returns disabled and mints no token, and the
+`chatbot_user_token` context processor never emits a script
+URL, so nothing calls a chatbot service for logged-in or
+anonymous visitors. The two empty `CHATBOT_*` names in the
+operator template exist only because `reader/views.py` imports
+them. The layer `assistant/` tree stays in the layer repo.
 
-The ai-chatbot service itself is a separate repo. Its seven
-patches, four prompt files, compose file, and deploy script do NOT
-live in this fork. They stay a patch-and-deploy assembly against
-`Sefaria/ai-chatbot` at the pin in the layer
-`assistant/upstream.pin`. Where that assembly lives after the
-layer retires is decision D1 (`DIVERGENCE.md` section 5).
+Live check: rendered pages contain no `lc-chatbot` element, no
+chatbot script tag, and no header assistant link; the settings
+page assistant toggle row is a known leftover
+(`DIVERGENCE.md` section 6).
 
-Live behaviour to confirm after Phase 2 and Phase 8:
+## 8. DEBUG
 
-- The assistant widget loads for a logged-in user.
-- It stays off for anonymous visitors (remote-config row,
-  section 3.1).
-- One trial question answers end to end through the self-hosted
-  chat service.
-- The assistant answers from this library only.
+`DEBUG` comes from the environment and defaults to false
+(decision D4). Set `DEBUG=true` only for local diagnosis.
 
-## 8. DEBUG off-switch
-
-`DEBUG` stays `True` for now (user ruling, 2026-11-11). This is
-the record of the off-switch for when that changes.
-
-1. Change the `DEBUG = True` line in the operator file to
-   `DEBUG = False`, then restart the web service. Nothing else in
-   the chain overrides it.
-2. `ALLOWED_HOSTS` is already satisfied: the base list covers
-   localhost and Block 2 adds the public hostname. Django will not
-   reject our hosts with DEBUG off.
-3. Solve statics first. The web service is Django's `runserver`
-   (upstream Dockerfile `CMD`) and there is no whitenoise in
-   `settings.py`. Runserver serves `/static/` only under DEBUG
-   (or `--insecure`). Flipping DEBUG without a static plan (Apache
-   serving the statics, or whitenoise) breaks all CSS, JS, and
-   images. Do not flip it alone.
-4. Template caching turns on with the flip (`settings.py` sets the
-   cached loader's `CACHE: not DEBUG`). Template edits then need a
-   restart to show. Harmless, but know it.
-5. Error mail goes to `ADMINS`, currently a placeholder address.
-   Set a real one in the same change or errors go nowhere.
+1. `ALLOWED_HOSTS` covers localhost and the public hostname, so
+   Django accepts our hosts with DEBUG off.
+2. Statics: the compose web service runs `runserver --insecure`
+   so `/static/` serves with DEBUG off, behind the
+   localhost-bound reverse proxy. Replace that with a
+   whitenoise/proxy static plan before any wider exposure; do
+   not publish the web port beyond localhost meanwhile.
+3. Template caching is on with DEBUG off. Template edits need a
+   restart to show.
+4. Error mail goes to `ADMINS` (`OTZAR_ADMIN_EMAIL`). Set a real
+   address or errors go nowhere.
 
 ## 9. Reindex procedure (full)
 
@@ -431,13 +392,16 @@ done.
 - Boot with `SITE_PACKAGE = "sites.otzar"`. Home page, `/about`,
   `/terms`, `/privacy-policy`, `/updates`, `/site.webmanifest`,
   `/pdfs/index.json`, page titles.
-- Reader, search (including semantic search), Library Assistant,
-  edition-PDF links, static pages, against the Phase 0 census.
+- Reader (including the side-by-side bilingual default at
+  desktop and mobile widths, and single-language texts),
+  search (including semantic search with the Bearer token),
+  assistant absence, edition-PDF links, static pages, against
+  the Phase 0 census.
 - Headless-browser probes (home, reader, `/texts`, `/calendars`,
   static pages, local and public). Zero page errors.
-- Bundle grep for the override markers (Phase 5 is pending, so
-  there are no markers yet).
+- Bundle grep for the override markers (`otzar-*-override-*`
+  strings in the native Phase 5 files).
 - The full embed pass and the `/api/knn-search` probes.
 - A dry-run `load-book.py` on a staged book.
 - The `fix_entity_search.py` first live run.
-- The `otzar_ingest.py` step 4 script.
+- The `otzar_ingest.py` step 4 SKIP log line on a real ingest.
