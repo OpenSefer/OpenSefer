@@ -21,7 +21,7 @@ A book is loadable when the pipeline has finished it: its
 files, and a small metadata file next to it. The metadata carries
 what the site record needs that the book.json does not: the author
 (en + he), the book's place in our category tree, the Hebrew
-edition's version title and **licence (required — the load refuses
+edition's version title and **license (required — the load refuses
 to run without it)**, and the English version title. A complete
 worked example ships here: `tomer-devorah.metadata.json`. The full
 format is documented in the `load-book.py` docstring.
@@ -31,7 +31,7 @@ the read-only mount of `~/sefaria-otzar/data/` on the VPS):
 
 ```sh
 DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
-  python /app/otzar-data/load-book.py \
+  python /app/data/load-book.py \
     --book /app/otzar-data/<book>/book.json \
     --metadata /app/otzar-data/<book>/<book>.metadata.json \
     --dry-run          # validate + print the plan, write nothing
@@ -58,7 +58,7 @@ docker run --rm --network container:sefaria-otzar-web-1 \
   -v ~/sefaria-otzar/Sefaria-Project:/app \
   -v ~/sefaria-otzar/data:/app/otzar-data:ro -w /app \
   sefaria-otzar-web:latest \
-  python /app/otzar-data/load-book.py --book ... --metadata ...
+  python /app/data/load-book.py --book ... --metadata ...
 ```
 
 Verified 2026-11-12: a Sefer HaCheshek reload this way ends in
@@ -78,7 +78,7 @@ invisible to semantic search (and to the Library Assistant's
 
 ```sh
 DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
-  python /app/otzar-data/embed_library_local.py \
+  python /app/data/embed_library_local.py \
     --index-title "<Title>"     # one book; no flag = whole library
 ```
 
@@ -212,7 +212,7 @@ container:
 ```sh
 DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
 REINDEX_ALLOW_SHARED_INDEX=true \
-  python /app/otzar-data/fix_entity_search.py
+  python /app/data/fix_entity_search.py
 ```
 
 It pools every current author slug into the `library` TopicPool

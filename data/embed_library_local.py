@@ -43,7 +43,7 @@ Run inside the web container (or a one-off container on the compose
 network), e.g.:
 
   DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
-    python /app/otzar-data/embed_library_local.py                 # all
+    python /app/data/embed_library_local.py                 # all
   ... embed_library_local.py --index-title "Gan Naul (Abulafia)"  # one book
 
 load-book.py runs this for the loaded title automatically at the end

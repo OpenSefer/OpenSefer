@@ -40,7 +40,7 @@ active:
 
     DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
     REINDEX_ALLOW_SHARED_INDEX=true \
-      python /app/otzar-data/fix_entity_search.py
+      python /app/data/fix_entity_search.py
 
 Spot-check afterwards: /api/entity-search?type=author&q=<an
 author> and ?type=book&q=<a title>.

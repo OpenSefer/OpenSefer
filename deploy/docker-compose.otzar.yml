@@ -94,8 +94,12 @@ services:
   # container recreation. On a fresh host run
   # deploy/install-es-plugins.sh BEFORE first start (RUNBOOK.md
   # section 4.1).
-  # Host prerequisite: vm.max_map_count=1048576. With single-node
-  # discovery the check is a startup warning, not a failure.
+  # Host prerequisite: vm.max_map_count=1048576. This is NOT
+  # warning-only: below the minimum, Elasticsearch refuses to
+  # start on the bootstrap check. On hosts that cannot raise it
+  # (for example a container host where the sysctl is controlled
+  # by the outer host), add node.store.allow_mmap=false to the
+  # environment below instead.
   elasticsearch:
     image: "docker.elastic.co/elasticsearch/elasticsearch:8.8.2"
     environment:

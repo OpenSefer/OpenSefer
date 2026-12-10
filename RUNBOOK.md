@@ -7,9 +7,10 @@ rules (`SETTINGS.md`, `data/README.md`,
 record. This file is the live one.
 
 Status: Phases 1-7, 9-11 are in the fork (decisions D1/D2/D4,
-2026-12-10). The stack is designed to boot from a stock checkout
-plus operator env secrets, but no live boot has verified it yet.
-Treat first boot as a verification step, not a formality.
+2026-12-10). The stack boots from a stock checkout plus operator
+env secrets; the staging live pass verified the sequence in
+section 2, including the fresh-host gaps it found (Mongo database
+creation, migrations, bundle build, index ordering).
 
 ## 1. What this stack is
 
@@ -71,11 +72,33 @@ book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
 `../../otzar-pdfs`). There is no chatbot service or env file.
 
 Host prerequisite: Elasticsearch wants `vm.max_map_count`
-1048576. With single-node discovery the check is a startup
-warning, not a failure. On a fresh host run
+1048576, and this is not warning-only: below the minimum it
+refuses to start on the bootstrap check. Raise it on the host
+where permitted; on hosts that cannot (for example a container
+host where the sysctl belongs to the outer host), set
+`node.store.allow_mmap=false` in the elasticsearch service
+environment instead. On a fresh host run
 `deploy/install-es-plugins.sh` before first start (section 4.1).
 
-### 2.4 Secrets — environment only
+### 2.4 Build the JS bundles
+
+`node_modules` is not in the checkout and neither are built
+bundles, so the node SSR service and the pages have nothing to
+serve until the bundles are built. Build them in the node image
+(the checkout is the `/app` mount, so output lands in
+`static/bundles/` on the host):
+
+```sh
+docker compose -f deploy/docker-compose.otzar.yml run --rm node \
+  sh -c "npm ci && npm run build-prod"
+```
+
+Run this before first start and after any JS change. The
+production webpack build is memory-hungry; give the host several
+GB of free RAM (or swap) for the build, separate from the
+running stack's footprint.
+
+### 2.5 Secrets — environment only
 
 Secrets never enter the repo. Required in the deployment
 environment, no defaults, fail closed at boot when missing:
@@ -91,17 +114,47 @@ not part of this runbook.
 
 ## 3. Fresh-database checklist
 
-Run these steps on any fresh Django database. The rows live only
-in the database (runtime state). A fresh database has none of them.
+Run these steps on any fresh host, in this order, before loading
+books. The rows live only in the database (runtime state). A
+fresh database has none of them.
+
+### 3.0 Create the Mongo database and run migrations
+
+Mongo does not create the application database by itself, and
+the app expects `sefaria` to exist. Create it explicitly (the
+placeholder collection makes the database durable):
+
+```sh
+docker compose -f deploy/docker-compose.otzar.yml exec db \
+  mongo --quiet --eval 'db.getSiblingDB("sefaria").createCollection("_init")'
+```
+
+Then apply the Django migrations (auth, sessions, remote config,
+and the other ORM-backed apps):
+
+```sh
+docker compose -f deploy/docker-compose.otzar.yml exec web \
+  python manage.py migrate --noinput
+```
+
+Expected ordering symptom: search endpoints return 500 until the
+Elasticsearch indexes and aliases exist (section 4). That is the
+normal state between first boot and the first reindex, not a
+boot failure. The home and reader pages serve before search
+does.
 
 ### 3.1 Remote-config rows
 
 Create exactly two rows (Django admin or shell on the live DB):
 
-| Key | Value | Type |
+| Key | `raw_value` | Type |
 |---|---|---|
-| `feature.chatbot.anonymous_enabled` | `false` | bool |
+| `feature.chatbot.anonymous_enabled` | `0` | bool |
 | `feature.chatbot.anonymous_free_answers` | `2` | int |
+
+Bool rows store `raw_value` as the text `0` or `1` only
+(`remote_config/models.py` parses exactly those); `false`/`true`
+fail validation.
 
 These rows are now belt-and-braces only: the assistant is gated
 off in code (D1), so no widget loads with or without them. Keep
@@ -110,10 +163,15 @@ the rows anyway; they document intent if the gate ever lifts.
 ### 3.2 Entity-search standing step
 
 After the first load that adds a book or an author, run
-`data/fix_entity_search.py` inside the web container (section 6).
-It pools the author topics and rebuilds the entity indexes. The
-topic indexer refuses to run while the `library` TopicPool is
-empty.
+`data/fix_entity_search.py` inside the web container (section 6),
+with `REINDEX_ALLOW_SHARED_INDEX=true` in its environment; the
+entity reindex refuses to run without it. It pools the author
+topics and rebuilds the entity indexes. The topic indexer
+refuses to run while the `library` TopicPool is empty. The
+category indexer refuses categories holding fewer than 2 books,
+so on a one-book library the run can exit nonzero after the
+topic and book indexes already succeeded; check the printed
+counts before treating that exit as a failure of the whole run.
 
 ## 4. Elasticsearch index build
 
@@ -133,7 +191,7 @@ empty.
    alias swap). `SEARCH_INDEX_ON_SAVE = False`, so indexing stays
    a deliberate batch step. Re-run it after every book load, or
    call `TextIndexer.index_version` for just the changed version.
-3. Known behaviour at this corpus: the text index builds and swaps,
+3. Known behavior at this corpus: the text index builds and swaps,
    then the run fails at the sheet sanity gate (new and current
    sheet counts are both 0 — this library has no sheets — and the
    gate refuses the alias swap). The failure also skips the entity
@@ -166,6 +224,10 @@ the install script move with the compose file
 Elastic's official plugin source and the two vendored zips from
 `file://` URLs, then verifies the plugin list and hashes against
 the manifest.
+Compose interpolates the whole file, including the web service's
+required secrets, so run it with the deployment environment
+loaded (`set -a; . /path/to/opensefer.env; set +a`) even though
+the script only starts the elasticsearch service.
 
 ### 4.2 Verification probes
 
@@ -196,7 +258,7 @@ change-detected and resumable. Re-run it freely.
 
 ```sh
 docker compose -f docker-compose.otzar.yml run --rm web \
-  python /app/otzar-data/embed_library_local.py
+  python /app/data/embed_library_local.py
 ```
 
 The job chunks the library by section, embeds with the local
@@ -240,7 +302,7 @@ A book is loadable when the pipeline has finished it: its
 text files, and a small metadata file next to it. The metadata
 carries what the site record needs that `book.json` does not: the
 author (en + he), the book's place in the category tree, the Hebrew
-edition's version title and licence (required — the load refuses
+edition's version title and license (required — the load refuses
 to run without it), and the English version title. A complete
 worked example ships at `data/tomer-devorah.metadata.json`. The
 full format is in the `load-book.py` docstring.
@@ -269,7 +331,7 @@ directory):
 
 ```sh
 DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
-  python /app/otzar-data/load-book.py \
+  python /app/data/load-book.py \
     --book /app/otzar-data/<book>/book.json \
     --metadata /app/otzar-data/<book>/<book>.metadata.json \
     --dry-run          # validate + print the plan, write nothing
@@ -297,7 +359,12 @@ for it (section 5.2).
 ### 6.3 After the load
 
 - Re-run the ES reindex (section 4). `SEARCH_INDEX_ON_SAVE` is
-  `False`, so a load never indexes by itself.
+  `False`, so a load never indexes by itself. Until the reindex
+  and alias swap complete, search endpoints 500; that ordering
+  is expected.
+- Restart web and node (or clear the shared cache) after a load.
+  The table-of-contents tree is cached, and a freshly loaded book
+  does not appear in it until the cache turns over.
 - Run the entity-search maintenance pass
   (`data/fix_entity_search.py`) after any load that adds a book or
   a new author. It pools every current author slug into the

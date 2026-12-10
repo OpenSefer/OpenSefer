@@ -98,7 +98,7 @@ Run it inside the web container (upstream's standalone-script
 pattern, as in scripts/scheduled/reindex_elasticsearch_cronjob.py):
 
     DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
-      python /app/otzar-data/load-book.py \
+      python /app/data/load-book.py \
         --book /app/otzar-data/<book>/book.json \
         --metadata /app/otzar-data/<book>/<book>.metadata.json \
         [--dry-run] [--structure flat|parts]

@@ -178,7 +178,7 @@ def code_hash() -> str:
 
 def loader_run(slug_dir: str, metadata_name: str, *, dry_run: bool,
                structure=None, log: oc.Logger, tag: str):
-    args = ["python", "/app/otzar-data/load-book.py",
+    args = ["python", "/app/data/load-book.py",
             "--book", f"/app/otzar-data/{slug_dir}/book.json",
             "--metadata",
             f"/app/otzar-data/{slug_dir}/{metadata_name}"]

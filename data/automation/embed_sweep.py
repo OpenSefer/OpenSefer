@@ -71,7 +71,7 @@ def shortfall(title_row):
 
 def embed_title(title, log):
     rc, out = oc.run_container(
-        ["python", "/app/otzar-data/embed_library_local.py",
+        ["python", "/app/data/embed_library_local.py",
          "--index-title", title],
         name="otzar-sweep-embed", timeout=60 * 60 * 6)
     chunks = None

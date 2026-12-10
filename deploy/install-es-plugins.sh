@@ -27,12 +27,21 @@ DEPLOY_ROOT="${1:-$(cd "$HERE/.." && pwd)}"
 COMPOSE="$DEPLOY_ROOT/deploy/docker-compose.otzar.yml"
 [ -f "$COMPOSE" ] || { echo "no compose file at $COMPOSE" >&2; exit 1; }
 
+# docker compose run takes its own options BEFORE the service name
+# and the container command AFTER it, so callers pass compose
+# options, then --, then the command:
+#   run_es --entrypoint bin/elasticsearch-plugin -- list
 run_es() {
+  local opts=()
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    opts+=("$1"); shift
+  done
+  shift  # drop the --
   ( cd "$DEPLOY_ROOT" && docker compose -f deploy/docker-compose.otzar.yml \
-      run --rm --no-deps "$@" elasticsearch )
+      run --rm --no-deps "${opts[@]}" elasticsearch "$@" )
 }
 plugin_list() {
-  run_es --entrypoint bin/elasticsearch-plugin list 2>/dev/null || true
+  run_es --entrypoint bin/elasticsearch-plugin -- list 2>/dev/null || true
 }
 installed() { plugin_list | grep -qx "$1"; }
 
@@ -41,7 +50,7 @@ if installed analysis-icu; then
   echo "analysis-icu already installed - skipped"
 else
   run_es --entrypoint bin/elasticsearch-plugin \
-    install --batch analysis-icu
+    -- install --batch analysis-icu
   echo "analysis-icu installed"
 fi
 
@@ -53,7 +62,7 @@ for name in sefaria-naive-lemmatizer sefaria-naive-lemmatizer-less-prefixes; do
   else
     run_es -v "$HERE/es-plugins:/otzar-es-plugins:ro" \
       --entrypoint bin/elasticsearch-plugin \
-      install --batch "file:///otzar-es-plugins/$name-v1.1.6.zip"
+      -- install --batch "file:///otzar-es-plugins/$name-v1.1.6.zip"
     echo "$name installed from vendored zip"
   fi
 done
@@ -73,7 +82,7 @@ for plugin in manifest["plugins"]:
         print(want, f"/usr/share/elasticsearch/plugins/{plugin['name']}/{fname}")
 PYEOF
 while read -r want path; do
-  got="$(run_es --entrypoint sha256sum "$path" 2>/dev/null | awk '{print $1}')"
+  got="$(run_es --entrypoint sha256sum -- "$path" 2>/dev/null | awk '{print $1}')"
   if [ "$got" = "$want" ]; then
     echo "OK $path"
   else

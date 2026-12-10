@@ -327,6 +327,39 @@ APPLE_SSO_TEAM_ID = ""
 APPLE_SSO_KEY_ID = ""
 APPLE_SSO_PRIVATE_KEY = ""
 
+# --- Logging ----------------------------------------------------------------
+# Upstream sefaria/settings.py LOGGING references
+# sefaria.utils.log.RequireDebugTrue, which does not exist at the
+# fork base, so Django cannot boot on the upstream block. Replace
+# it wholesale with a minimal console configuration; container
+# logs are the log store in this deployment.
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "standard"}
+    },
+    "root": {"handlers": ["console"], "level": "DEBUG" if DEBUG else "INFO"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False}
+    },
+}
+
+# --- reCAPTCHA --------------------------------------------------------------
+# Keys come from the environment. With no keys set and DEBUG off,
+# django_recaptcha's system check otherwise blocks boot; silence
+# exactly that check only while the keys are unset. Forms that use
+# reCAPTCHA stay unusable until real keys are supplied.
+
+RECAPTCHA_PUBLIC_KEY = os.environ.get("RECAPTCHA_PUBLIC_KEY", "")
+RECAPTCHA_PRIVATE_KEY = os.environ.get("RECAPTCHA_PRIVATE_KEY", "")
+if not (RECAPTCHA_PUBLIC_KEY and RECAPTCHA_PRIVATE_KEY):
+    SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
+
 # --- Email / cookies --------------------------------------------------------
 
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
