@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 
@@ -400,6 +401,17 @@ class KnnSearch(View):
         ]
 
     def post(self, request):
+        # OpenSefer divergence (PNSFR-9): upstream removed this check and
+        # delegates access control to its auth service. This deployment has
+        # no such service, so the fork restores the Bearer-token check
+        # against SEMANTIC_SEARCH_API_TOKEN. Fail closed when the setting
+        # is unset or empty. Compare in constant time.
+        auth = request.headers.get("Authorization", "")
+        expected = getattr(settings, "SEMANTIC_SEARCH_API_TOKEN", "") or ""
+        token = auth[len("Bearer ") :] if auth.startswith("Bearer ") else ""
+        if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+            return jsonResponse({"error": "Unauthorized"}, status=401)
+
         body, err = _load_json_body(request)
         if err:
             return err

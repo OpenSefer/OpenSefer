@@ -29,6 +29,7 @@ throughout, unless the entry says otherwise.
 | File | Change | Reason | Phase |
 |---|---|---|---|
 | `api/views.py` | `KnnSearch.post` accepts the request when a Gemini key exists OR the local embedder backend is selected. | The local embedder needs no Gemini key. `GEMINI_API_KEY` stays empty by design. | 6, commit `626728019` |
+| `api/views.py` | `KnnSearch.post` requires `Authorization: Bearer <SEMANTIC_SEARCH_API_TOKEN>`, compared in constant time, and fails closed when the setting is unset or empty. `reader/tests/test_knn_search_authorization.py` tests the restored check. | Upstream removed the check and delegates to its auth service. This deployment has no such service, so the endpoint must not stay open. Decision on PNSFR-9, 2026-12-10. | 6 follow-up |
 | `semantic_search/embedder.py` | Adds `LocalEmbedder`, `semantic_embedder_backend()`, `_local_embedder_url()`, and backend dispatch in `embed_query` / `embed_documents`. The Gemini path is untouched. `_DIM` stays 1536 for Gemini; the local path uses `_LOCAL_DIM` 1024 and rejects any other dimension. | Semantic search runs against the self-hosted embedder service (`deploy/embedder`, BAAI/bge-m3). One model serves the query path and the batch job. | 6, commit `626728019` |
 | `semantic_search/search.py` | `get_query_embedding` returns the local embedding when the backend is `local`, before it checks for a Gemini key. | The local backend needs no key. | 6, commit `626728019` |
 | `semantic_search/models.py` | Both `VectorField` dimensions change 1536 to 1024 (`SemanticTextChunk`, `Vector`). | bge-m3 emits 1024-dim vectors. | 6, commit `626728019` |
@@ -146,8 +147,8 @@ divergences, but the Otzar work depends on them.
   `semantic-search/README.md` still says auth is upstream's Bearer
   token. That statement is stale at the fork base. Any caller that
   sends the token gets the same answer as one that does not. The
-  fork does not restore the check. Restoring it is a decision for
-  the team, not a Phase 11 change.
+  fork restores the check as a recorded divergence (section 1.1),
+  per the PNSFR-9 decision of 2026-12-10.
 - `static/js/sefaria/sefaria.js`: the guarded line sits at line
   2248 at the fork base, not 2240 as at the pin.
 
@@ -246,9 +247,10 @@ These are open. They are not silent defaults.
    behaviour. A local embedder failure raises at once. The
    docstring overstates parity.
 7. Upstream removed the Bearer-token auth check from
-   `KnnSearch.post` (section 4). `/api/knn-search` is open at the
-   fork base. The layer README still claims Bearer auth. Do not
-   rely on that claim.
+   `KnnSearch.post` (section 4). The fork restores it (section 1.1).
+   The live pass must confirm the staging settings set
+   `SEMANTIC_SEARCH_API_TOKEN`, or every request gets a 401 by
+   design.
 8. `sites/otzar/middleware.py` says the fork routes `/` natively.
    That is not true yet. The root-route move is Phase 5 work
    (section 5). Until it lands, `/` redirects to `/texts`. The
