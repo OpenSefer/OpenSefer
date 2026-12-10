@@ -168,7 +168,13 @@ def chatbot_user_token(request):
         chatbot_version = request.session["chatbot_version"]
 
     clearing = _chatbot_storage_clearing(request)
-    if not library_assistant.is_enabled_for_user(request.user):
+    # OpenSefer divergence (PNSFR-9, decision D1): the Library
+    # Assistant is out of this fork. No assistant service is
+    # configured and nothing may call one, so the widget script is
+    # never emitted, whatever the per-user setting or the
+    # anonymous remote-config switch says. Upstream's fallback
+    # would otherwise load Sefaria's hosted chatbot bundle.
+    if not library_assistant.is_enabled_for_user(request.user) or True:  # noqa: SIM222 - see divergence note above
         return {
             "chatbot_script_url": None,
             "chatbot_script_type": None,

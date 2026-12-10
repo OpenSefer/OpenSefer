@@ -183,3 +183,10 @@ scripts/debug_cache/
 /playwright-report-bdd/
 # Mongo-usage recorder artifacts (pytest/Mongo decoupling investigation)
 .artifacts/
+
+# OpenSefer deployment secrets (PNSFR-9): env files never enter git
+.env.*
+deploy/.env*
+!.env.example
+!deploy/es-plugins/*.zip
+!deploy/es-plugin-src/**/*.jar

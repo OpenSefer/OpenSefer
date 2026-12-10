@@ -368,6 +368,12 @@ def chatbot_access_props(request, profile):
     `profile` is the logged-in user's UserProfile, or None when logged out.
     """
     props = {"chatbot_user_token": None, "chatbot_enabled": False}
+    # OpenSefer divergence (PNSFR-9, decision D1): the Library
+    # Assistant is out of this fork, so it is never enabled and no
+    # chatbot user token is minted, for logged-in or anonymous
+    # visitors. The upstream branches below stay for merge
+    # visibility but are unreachable while this return stands.
+    return props
     if request.user.is_authenticated:
         if library_assistant.is_enabled(profile):
             props["chatbot_user_token"] = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
