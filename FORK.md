@@ -9,8 +9,7 @@ This repository is a fork of [Sefaria/Sefaria-Project](https://github.com/Sefari
 
 ## How OpenSefer differs from upstream
 
-The application code is upstream's. The fork's differences are its
-documentation and project surfaces:
+OpenSefer extends the reader, site package, ingest tools and semantic search. The shared-code changes and deployment differences are recorded in [DIVERGENCE.md](DIVERGENCE.md). Other project surfaces include
 
 - `README.mkd` and this file are OpenSefer's own documentation, and
   `AGENTS.md` identifies the fork in its framing.
@@ -45,6 +44,8 @@ documentation and project surfaces:
   documentation of the codebase.
 - The OpenSefer logo set lives in `docs/assets/`
   (`opensefer-lockup.png`, `opensefer-mark.png`).
+- The Otzar components spec (corrections and facsimile panels, spec only,
+  no backend) lives in `docs/arch_docs/otzar-components.md`.
 - `.github/CODEOWNERS` names this project's owner. There is no
   `.github/FUNDING.yml`: the upstream file named Sefaria's donation
   channels.

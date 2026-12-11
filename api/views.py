@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 
@@ -400,14 +401,26 @@ class KnnSearch(View):
         ]
 
     def post(self, request):
+        # OpenSefer divergence (PNSFR-9): upstream removed this check and
+        # delegates access control to its auth service. This deployment has
+        # no such service, so the fork restores the Bearer-token check
+        # against SEMANTIC_SEARCH_API_TOKEN. Fail closed when the setting
+        # is unset or empty. Compare in constant time.
+        auth = request.headers.get("Authorization", "")
+        expected = getattr(settings, "SEMANTIC_SEARCH_API_TOKEN", "") or ""
+        scheme, _, token = auth.partition(" ")
+        token = token.strip() if scheme.lower() == "bearer" else ""
+        if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+            return jsonResponse({"error": "Unauthorized"}, status=401)
+
         body, err = _load_json_body(request)
         if err:
             return err
-        query = body.get("query", "").strip()
-        if not query:
+        query = body.get("query")
+        if not isinstance(query, str) or not query.strip():
             return jsonResponse({"error": "Missing or empty 'query'"}, status=400)
-
-        filters = body.get("filters") or None
+        query = query.strip()
+        filters = body.get("filters")
         if filters is not None and not isinstance(filters, dict):
             return jsonResponse({"error": "'filters' must be an object"}, status=400)
 
@@ -429,9 +442,11 @@ class KnnSearch(View):
         except ValueError as e:
             return jsonResponse({"error": str(e)}, status=400)
 
-        from semantic_search.embedder import EmbeddingError
+        from semantic_search.embedder import EmbeddingError, semantic_embedder_backend
 
-        if not getattr(settings, "GEMINI_API_KEY", ""):
+        # Otzar local patch (Addendum 64): configured when EITHER a Gemini
+        # key exists (upstream) OR the local embedder backend is selected.
+        if not getattr(settings, "GEMINI_API_KEY", "") and semantic_embedder_backend() != "local":
             return jsonResponse({"error": "Semantic search is not configured"}, status=503)
 
         try:

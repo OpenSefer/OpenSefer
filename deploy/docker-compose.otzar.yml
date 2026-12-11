@@ -1,0 +1,154 @@
+# OpenSefer deployment stack (PNSFR-9 Phase 2).
+#
+# Folded from the layer repo's deploy/docker-compose.otzar.yml and
+# adapted to this fork: the checkout is the build context and the
+# /app mount, the embedder builds from deploy/embedder, and there
+# is no chatbot service or chatbot env file (decision D1 — the
+# Library Assistant is out of this fork).
+#
+# Run from the repo root:
+#   cp deploy/local_settings.example.py sefaria/local_settings.py
+#   docker compose -f deploy/docker-compose.otzar.yml up
+#
+# Secrets come from the environment only (a host-side env file
+# passed with --env-file, or the shell). Required, no defaults:
+#   SECRET_KEY, JWT_SIGNING_KEY, SEMANTIC_SEARCH_API_TOKEN,
+#   PGVECTOR_PASSWORD
+# The web service fails closed at boot when one is missing (see
+# deploy/local_settings.example.py). Never commit a real value;
+# .env* files are gitignored.
+#
+# Only web publishes a port, bound to localhost. db, cache,
+# elasticsearch, pgvector, and embedder stay on the compose
+# network with no published ports.
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    working_dir: /app
+    # DEBUG defaults to false in the operator template, and
+    # runserver serves /static/ only under DEBUG. --insecure keeps
+    # statics working behind the localhost-bound reverse proxy
+    # until a whitenoise/proxy static plan replaces it (RUNBOOK.md
+    # section 8). Do not publish this port beyond localhost.
+    command: ["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]
+    volumes:
+      - ..:/app
+      # Book data and printed-edition PDFs live outside git on the
+      # host. Point these at the real directories per deployment.
+      - ${OTZAR_DATA_DIR:-../../otzar-data}:/app/otzar-data:ro
+      - ${OTZAR_PDF_HOST_DIR:-../../otzar-pdfs}:/app/otzar-pdfs:ro
+    ports:
+      - "127.0.0.1:8090:8000"
+    depends_on:
+      - db
+      - cache
+      - node
+      - elasticsearch
+      - pgvector
+      - embedder
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: /app
+      DJANGO_SETTINGS_MODULE: sefaria.settings
+      OTZAR_IMPORT_USER_ID: ${OTZAR_IMPORT_USER_ID:-0}
+      DEBUG: ${DEBUG:-false}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in the deployment environment}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in the deployment environment}
+      SEMANTIC_SEARCH_API_TOKEN: ${SEMANTIC_SEARCH_API_TOKEN:?set SEMANTIC_SEARCH_API_TOKEN in the deployment environment}
+      PGVECTOR_DB: ${PGVECTOR_DB:-pgvector}
+      PGVECTOR_USER: ${PGVECTOR_USER:-pgvector}
+      PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD in the deployment environment}
+      PGVECTOR_HOST: pgvector
+      SEMANTIC_EMBEDDER_BACKEND: local
+      LOCAL_EMBEDDER_URL: http://embedder:8000
+      OTZAR_PUBLIC_HOST: ${OTZAR_PUBLIC_HOST:-otzar.rabbihecht.com}
+      OTZAR_PUBLIC_URL: ${OTZAR_PUBLIC_URL:-}
+
+  node:
+    image: "node:20-bookworm"
+    working_dir: /app
+    volumes:
+      - ..:/app
+    command: ["node", "static/bundles/server/server-bundle.js"]
+    environment:
+      NODEJS_PORT: "4040"
+      REDIS_URL: redis://cache
+    depends_on:
+      - cache
+
+  db:
+    image: "mongo:4.4"
+    volumes:
+      - mongo-data:/data/db
+
+  cache:
+    image: "redis:latest"
+
+  # Search backend. Stock official image, version matched to
+  # upstream's Python client (elasticsearch==8.8.2). Upstream
+  # builds every client from the bare SEARCH_URL (no credentials,
+  # no TLS), so security is disabled and no port is published.
+  # The stock image ships zero plugins; upstream's index settings
+  # need analysis-icu plus the two vendored Sefaria analyzer
+  # plugins. They live in the es-plugins volume so they survive
+  # container recreation. On a fresh host run
+  # deploy/install-es-plugins.sh BEFORE first start (RUNBOOK.md
+  # section 4.1).
+  # Host prerequisite: vm.max_map_count=1048576. This is NOT
+  # warning-only: below the minimum, Elasticsearch refuses to
+  # start on the bootstrap check. On hosts that cannot raise it
+  # (for example a container host where the sysctl is controlled
+  # by the outer host), add node.store.allow_mmap=false to the
+  # environment below instead.
+  elasticsearch:
+    image: "docker.elastic.co/elasticsearch/elasticsearch:8.8.2"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - es-plugins:/usr/share/elasticsearch/plugins
+    mem_limit: 1536m
+
+  # Semantic-search vector store. Schema is this fork's
+  # semantic_search/sql/schema.sql (1024-dim bge-m3 vectors),
+  # applied out-of-band with psql (RUNBOOK.md section 5.1).
+  # Credentials must match the web service's PGVECTOR_* values.
+  pgvector:
+    image: "pgvector/pgvector:pg16"
+    environment:
+      POSTGRES_DB: ${PGVECTOR_DB:-pgvector}
+      POSTGRES_USER: ${PGVECTOR_USER:-pgvector}
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD in the deployment environment}
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+
+  # Local embedder: BAAI/bge-m3 on CPU behind a tiny HTTP API
+  # (deploy/embedder). Serves BOTH the Django query path and the
+  # batch embed job — one model on both sides is mandatory. The
+  # model downloads once into the embedder-models volume.
+  embedder:
+    build: ./embedder
+    environment:
+      EMBED_MODEL: BAAI/bge-m3
+      HF_HOME: /models-cache
+    volumes:
+      - embedder-models:/models-cache
+    mem_limit: 6g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  mongo-data:
+  es-data:
+  es-plugins:
+  pgvector-data:
+  embedder-models:

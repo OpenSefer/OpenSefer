@@ -304,6 +304,97 @@ DropdownMenu.propTypes = {
   buttonComponent: PropTypes.element.isRequired,
 };
 
+
+// OpenSefer divergence (PNSFR-9, Phase 5; marker
+// otzar-dropdownmenu-override-v1, formerly a webpack wrapper): a
+// System / Light / Dark display-mode control under the language
+// toggle. Contract shared with sites/otzar/middleware.py
+// (pre-paint stamp) and static/otzar/load-otzar-css.js (mobile
+// row): localStorage 'otzar-color-mode' in system|light|dark;
+// dark/light stamp <html data-mode>, system stamps nothing;
+// changes dispatch 'otzar:color-mode-change'. SSR renders
+// "System" active; the saved choice is adopted after mount.
+const OTZAR_MODE_STORAGE_KEY = 'otzar-color-mode';
+const OTZAR_MODE_EVENT = 'otzar:color-mode-change';
+const OTZAR_MODES = ['system', 'light', 'dark'];
+
+function otzarReadMode() {
+  try {
+    const m = window.localStorage.getItem(OTZAR_MODE_STORAGE_KEY);
+    return OTZAR_MODES.indexOf(m) >= 0 ? m : 'system';
+  } catch (e) {
+    return typeof document !== 'undefined' && document.documentElement.getAttribute('data-mode') || 'system';
+  }
+}
+
+function otzarApplyMode(mode) {
+  try {
+    window.localStorage.setItem(OTZAR_MODE_STORAGE_KEY, mode);
+  } catch (e) {
+    /* storage unavailable: the stamp still applies this view */
+  }
+  const el = document.documentElement;
+  if (mode === 'dark' || mode === 'light') {
+    el.setAttribute('data-mode', mode);
+  } else {
+    el.removeAttribute('data-mode');
+  }
+  window.dispatchEvent(new CustomEvent(OTZAR_MODE_EVENT, { detail: mode }));
+}
+
+const DisplayModeToggle = () => {
+  const [mode, setMode] = useState('system');
+  useEffect(() => {
+    setMode(otzarReadMode());
+    const onEvent = (e) => setMode(e.detail || otzarReadMode());
+    const onStorage = () => setMode(otzarReadMode());
+    window.addEventListener(OTZAR_MODE_EVENT, onEvent);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(OTZAR_MODE_EVENT, onEvent);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  const choose = (e, m) => {
+    e.preventDefault();
+    otzarApplyMode(m);
+    setMode(m);
+  };
+  return (
+    <>
+      <div className="languageHeader otzarModeHeader">
+        <InterfaceText>otzar.display_mode</InterfaceText>
+      </div>
+      <div
+        className="dropdownLanguageToggle otzarModeToggle"
+        role="group"
+        aria-label={Sefaria._('otzar.display_mode')}
+      >
+        {OTZAR_MODES.map((m, i) => (
+          <React.Fragment key={m}>
+            {i > 0 && (
+              <span className="otzarModeSeparator" aria-hidden="true">
+                {'\u2022'}
+              </span>
+            )}
+            <a
+              href="#"
+              data-prevent-close="true"
+              className={'otzarModeOption' + (mode === m ? ' active' : '')}
+              aria-pressed={mode === m}
+              onClick={(e) => choose(e, m)}
+              onKeyDown={(e) => Util.handleKeyboardClick(e, (ev) => choose(ev, m))}
+            >
+              {Sefaria._('otzar.display_mode_' + m)}
+            </a>
+          </React.Fragment>
+        ))}
+      </div>
+    </>
+  );
+};
+DisplayModeToggle.otzarOverride = 'otzar-dropdownmenu-override-v1';
+
 const DropdownLanguageToggle = () => {
   return (
     <>
@@ -326,6 +417,7 @@ const DropdownLanguageToggle = () => {
           עברית
         </NextRedirectAnchor>
       </div>
+      <DisplayModeToggle />
     </>
   );
 };

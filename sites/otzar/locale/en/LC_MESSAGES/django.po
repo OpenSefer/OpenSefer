@@ -1,0 +1,47 @@
+# OpenSefer overrides for upstream msgids that carry the
+# "Sefaria" name into page titles / meta descriptions (auth pages,
+# plus the reader's whole-title suffix strings).
+# Wired via LOCALE_PATHS in deploy/local_settings.py — our locale
+# dir is PREPENDED there, because Django searches LOCALE_PATHS in
+# order and the first catalog carrying a msgid wins: upstream's own
+# settings already list their project locale dir, so an appended
+# dir loses every msgid upstream translates (all the Hebrew ones).
+# These entries win for exactly these msgids; everything else falls
+# through to upstream's own catalogs. Compiled catalog: django.mo
+# alongside (msgfmt django.po -o django.mo).
+msgid ""
+msgstr ""
+"Project-Id-Version: otzar-patuach-site 1\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#: sefaria/views.py (CustomLoginView) — browser tab title
+msgid "Log in to Sefaria"
+msgstr "Log in to OpenSefer"
+
+#: sefaria/views.py (CustomLoginView) — meta description
+msgid "Log in to your Sefaria account to make source sheets, write notes, and follow other Sefaria users."
+msgstr "Log in to your OpenSefer account to make source sheets, write notes, and follow other OpenSefer users."
+
+#: sefaria/views.py (password reset) — meta description
+msgid "Reset your Sefaria account password."
+msgstr "Reset your OpenSefer account password."
+
+#: templates/registration/logged_out.html — browser tab title
+msgid "Logged Out | Sefaria"
+msgstr "Logged Out | OpenSefer"
+
+#: reader/views.py get_page_title() — when the base title is empty the
+#: suffix itself is the gettext string (return _(suffix)). These three
+#: entries cover the home / topic / default whole-title cases in the
+#: server-rendered title; the "X | <suffix>" compositions are mapped
+#: in sites/otzar/titles.py.
+msgid "Sefaria: a Living Library of Jewish Texts Online"
+msgstr "OpenSefer"
+
+msgid "Texts from the Sefaria Library"
+msgstr "Texts from OpenSefer"
+
+msgid "Sefaria Library"
+msgstr "OpenSefer"

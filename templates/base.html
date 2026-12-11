@@ -370,6 +370,14 @@
             AnalyticsEventTracker.attach("#s2, #staticContentWrapper", ['click', 'scrollIntoView', 'toggle', 'mouseover', 'input', 'inputStart']);
           </script>
       <!-- End Google tag -->
+    {% else %}
+      <script>
+        // Analytics is optional (GOOGLE_GTAG unset, e.g. staging): define a
+        // no-op gtag so components that fire events on mount do not throw
+        // and blank the page.
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+      </script>
     {% endif %}
 
 

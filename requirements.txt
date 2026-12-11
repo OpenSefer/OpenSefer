@@ -404,6 +404,8 @@ cryptography==42.0.7
 # Additional packages from master
 redis==5.2.1
 git+https://github.com/Sefaria/ne_span.git@v1.0.2
+# ne_span pins spaCy 3.7, whose Thinc wheels use the NumPy 1.x ABI.
+numpy==1.26.4
 levenshtein==0.27.1
 langchain-openai==0.2.14
 langchain-anthropic==0.3.22

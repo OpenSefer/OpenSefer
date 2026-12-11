@@ -1596,6 +1596,7 @@ class TextIndexer:
 
         return {
             "ref": tref,
+            "index_title": cls.curr_index.title,
             "heRef": heTref,
             "version": version,
             "lang": lang,

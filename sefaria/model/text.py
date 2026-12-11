@@ -5071,6 +5071,14 @@ class Library:
             scache.delete_template_cache("texts_list")
             scache.delete_template_cache("texts_dashboard")
             self._full_title_list_jsons = {}
+            self._full_title_lists = {}
+            # The data.<last_cached>.js bundle carries the books title list
+            # the client ref parser depends on; rebuild it with the TOC or
+            # newly imported books stay unparseable client-side and chapter
+            # pages blank on mount. Publishing also bumps last_cached, so
+            # browsers fetch the fresh bundle instead of the immutable one.
+            for lang in self.langs:
+                self.get_text_titles_json(lang=lang, rebuild=True)
 
     def init_shared_cache(self, rebuild=False):
         # Wrapped whole, not per getter: one logical build, so one summary.

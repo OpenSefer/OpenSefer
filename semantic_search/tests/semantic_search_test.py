@@ -88,7 +88,7 @@ class TestSearchByEmbeddingFilters:
             "semantic_search.models.Vector.objects",
             mock_objects,
         ):
-            Vector().search_by_embedding([0.0] * 1536, filters=filters)
+            Vector().search_by_embedding([0.0] * 1024, filters=filters)
         kwargs = dict(mock_objects.filter.call_args.kwargs)
         kwargs.pop("embedding_model_id", None)
         return kwargs
@@ -124,7 +124,7 @@ class TestSearchByEmbeddingFilters:
             mock_objects.filter.return_value.select_related.return_value.order_by.return_value.__getitem__.return_value
         ) = []
         with patch("semantic_search.models.Vector.objects", mock_objects):
-            Vector().search_by_embedding([0.0] * 1536)
+            Vector().search_by_embedding([0.0] * 1024)
         assert mock_objects.filter.call_args.kwargs["embedding_model_id"] == DEFAULT_EMBEDDING_MODEL_ID
 
 
@@ -136,7 +136,7 @@ class TestLegacySearchByEmbeddingFilters:
             "semantic_search.models.SemanticTextChunk.objects",
             mock_objects,
         ):
-            SemanticTextChunk().search_by_embedding([0.0] * 1536, filters=filters)
+            SemanticTextChunk().search_by_embedding([0.0] * 1024, filters=filters)
         return dict(mock_objects.filter.call_args.kwargs)
 
     def test_known_field_passes_through(self):
@@ -226,37 +226,16 @@ class TestVectorUpsert:
 
 
 class TestGetIndexedUnitRefs:
-    def test_returns_a_set(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = [
-            "Genesis 1",
-            "Genesis 1",
-            "Genesis 2",
-        ]
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            result = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
-        assert isinstance(result, set)
-        assert result == {"Genesis 1", "Genesis 2"}
+    def test_only_complete_units_are_returned(self):
+        from django.db.models import F
 
-    def test_filters_by_index_language_version_scheme_and_embedding_model(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = []
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            ChunkMetadata().get_indexed_unit_refs("Mishnah Berakhot", "he", "Torat Emet 357")
-        mock_objects.filter.assert_called_once_with(
-            index_title="Mishnah Berakhot",
-            language="he",
-            version_title="Torat Emet 357",
-            chunking_scheme_id=DEFAULT_CHUNKING_SCHEME_ID,
-            vectors__embedding_model_id=DEFAULT_EMBEDDING_MODEL_ID,
-        )
-
-    def test_empty_queryset_returns_empty_set(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = []
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            result = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
-        assert result == set()
+        with patch.object(ChunkMetadata, "unit_coverage") as coverage:
+            coverage.return_value.filter.return_value = [{"chunked_from_ref": "Genesis 2"}]
+            refs = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
+        assert refs == {"Genesis 2"}
+        coverage.assert_called_once_with(DEFAULT_CHUNKING_SCHEME_ID, DEFAULT_EMBEDDING_MODEL_ID,
+                                         index_title="Genesis", language="en", version_title="SCT")
+        coverage.return_value.filter.assert_called_once_with(chunks=F("embedded"))
 
 
 # ---------------------------------------------------------------------------
@@ -559,16 +538,16 @@ class TestEmbedQuery:
     @patch("semantic_search.embedder.l2_normalize_vector")
     @patch("semantic_search.embedder.GeminiEmbedder")
     def test_calls_embed_text_with_retrieval_query_task_type(self, mock_embedder_cls, mock_norm):
-        mock_embedder_cls.return_value.embed_text.return_value = [0.1] * 1536
-        mock_norm.return_value = [0.2] * 1536
+        mock_embedder_cls.return_value.embed_text.return_value = [0.1] * 1024
+        mock_norm.return_value = [0.2] * 1024
         embed_query("love thy neighbor", api_key="test-key")
         mock_embedder_cls.return_value.embed_text.assert_called_once_with("love thy neighbor", "RETRIEVAL_QUERY")
 
     @patch("semantic_search.embedder.l2_normalize_vector")
     @patch("semantic_search.embedder.GeminiEmbedder")
     def test_result_passes_through_l2_normalize(self, mock_embedder_cls, mock_norm):
-        raw = [0.3] * 1536
-        normalized = [0.4] * 1536
+        raw = [0.3] * 1024
+        normalized = [0.4] * 1024
         mock_embedder_cls.return_value.embed_text.return_value = raw
         mock_norm.return_value = normalized
         result = embed_query("query", api_key="key")
@@ -578,8 +557,8 @@ class TestEmbedQuery:
     @patch("semantic_search.embedder.l2_normalize_vector")
     @patch("semantic_search.embedder.GeminiEmbedder")
     def test_embedder_initialized_with_api_key(self, mock_embedder_cls, mock_norm):
-        mock_embedder_cls.return_value.embed_text.return_value = [0.0] * 1536
-        mock_norm.return_value = [0.0] * 1536
+        mock_embedder_cls.return_value.embed_text.return_value = [0.0] * 1024
+        mock_norm.return_value = [0.0] * 1024
         embed_query("test", api_key="my-secret-key")
         mock_embedder_cls.assert_called_once_with(api_key="my-secret-key")
 
@@ -594,29 +573,29 @@ class TestSemanticSearch:
     @patch("semantic_search.search.SemanticTextChunk")
     @patch("semantic_search.search.embed_query")
     def test_calls_embed_query_then_legacy_search_when_selected(self, mock_embed, mock_chunk_cls):
-        mock_embed.return_value = [0.5] * 1536
+        mock_embed.return_value = [0.5] * 1024
         mock_chunk_cls.return_value.search_by_embedding.return_value = []
         semantic_search("what is shabbat")
         mock_embed.assert_called_once()
         assert mock_embed.call_args[0][0] == "what is shabbat"
-        mock_chunk_cls.return_value.search_by_embedding.assert_called_once_with([0.5] * 1536, limit=10, filters=None)
+        mock_chunk_cls.return_value.search_by_embedding.assert_called_once_with([0.5] * 1024, limit=10, filters=None)
 
     @override_settings(GEMINI_API_KEY="test-key", SEMANTIC_SEARCH_TABLE_VERSION="legacy")
     @patch("semantic_search.search.SemanticTextChunk")
     @patch("semantic_search.search.embed_query")
     def test_forwards_filters_and_limit_to_legacy_when_selected(self, mock_embed, mock_chunk_cls):
-        mock_embed.return_value = [0.1] * 1536
+        mock_embed.return_value = [0.1] * 1024
         mock_chunk_cls.return_value.search_by_embedding.return_value = []
         semantic_search("query", filters={"language": "en"}, limit=5)
         mock_chunk_cls.return_value.search_by_embedding.assert_called_once_with(
-            [0.1] * 1536, limit=5, filters={"language": "en"}
+            [0.1] * 1024, limit=5, filters={"language": "en"}
         )
 
     @override_settings(GEMINI_API_KEY="test-key", SEMANTIC_SEARCH_TABLE_VERSION="legacy")
     @patch("semantic_search.search.SemanticTextChunk")
     @patch("semantic_search.search.embed_query")
     def test_returns_legacy_search_results_when_selected(self, mock_embed, mock_chunk_cls):
-        mock_embed.return_value = [0.0] * 1536
+        mock_embed.return_value = [0.0] * 1024
         expected = [MagicMock()]
         mock_chunk_cls.return_value.search_by_embedding.return_value = expected
         assert semantic_search("query") == expected
@@ -624,7 +603,7 @@ class TestSemanticSearch:
     @override_settings(SEMANTIC_SEARCH_TABLE_VERSION="legacy")
     @patch("semantic_search.search.SemanticTextChunk")
     def test_search_by_embedding_uses_legacy_table_when_selected(self, mock_chunk_cls):
-        embedding = [0.25] * 1536
+        embedding = [0.25] * 1024
         expected = [MagicMock()]
         mock_chunk_cls.return_value.search_by_embedding.return_value = expected
         assert semantic_search_by_embedding(embedding, filters={"ref": "Genesis 1"}, limit=2) == expected
@@ -635,7 +614,7 @@ class TestSemanticSearch:
     @override_settings(SEMANTIC_SEARCH_TABLE_VERSION="new")
     @patch("semantic_search.search.Vector")
     def test_search_by_embedding_uses_new_tables_when_enabled(self, mock_vector_cls):
-        embedding = [0.25] * 1536
+        embedding = [0.25] * 1024
         expected = [MagicMock()]
         mock_vector_cls.return_value.search_by_embedding.return_value = expected
         assert semantic_search_by_embedding(embedding, filters={"ref": "Genesis 1"}, limit=2) == expected
@@ -646,7 +625,7 @@ class TestSemanticSearch:
     @override_settings(SEMANTIC_SEARCH_TABLE_VERSION="bad")
     def test_search_by_embedding_rejects_invalid_table_version(self):
         with pytest.raises(ValueError, match="Invalid SEMANTIC_SEARCH_TABLE_VERSION"):
-            semantic_search_by_embedding([0.25] * 1536)
+            semantic_search_by_embedding([0.25] * 1024)
 
 
 class TestSemanticSearchCutover:
@@ -657,6 +636,6 @@ class TestSemanticSearchCutover:
             patch("semantic_search.search.SemanticTextChunk") as legacy,
         ):
             vector.return_value.search_by_embedding.return_value = []
-            assert semantic_search_by_embedding([0.1] * 1536) == []
+            assert semantic_search_by_embedding([0.1] * 1024) == []
             vector.return_value.search_by_embedding.assert_called_once()
             legacy.assert_not_called()

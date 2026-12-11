@@ -155,6 +155,8 @@ def _chatbot_script_url_and_type(chatbot_version):
 
 @user_only
 def chatbot_user_token(request):
+    if not SITE_SETTINGS.get("LIBRARY_ASSISTANT_ENABLED", True):
+        return {"chatbot_script_url": None, "chatbot_script_type": None, **_chatbot_storage_clearing(request)}
     chatbot_version = request.GET.get("chatbot_version", "").strip()
     # if chatbot_version add it to cookies so it can be used in subsequent requests
     if chatbot_version:

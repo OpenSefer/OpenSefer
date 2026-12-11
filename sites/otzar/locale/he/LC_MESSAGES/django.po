@@ -1,0 +1,55 @@
+# OpenSefer overrides for upstream msgids that carry the
+# "Sefaria" name into page titles / meta descriptions (auth pages,
+# plus the reader's whole-title suffix strings).
+# Wired via LOCALE_PATHS in deploy/local_settings.py — our locale
+# dir is PREPENDED there, because Django searches LOCALE_PATHS in
+# order and the first catalog carrying a msgid wins: upstream's own
+# settings already list their project locale dir, so an appended
+# dir loses every msgid upstream translates (all the Hebrew ones —
+# this catalog's first deployment lost exactly that way). These
+# entries win for exactly these msgids; everything else falls
+# through to upstream's own catalogs. Hebrew strings mirror
+# upstream's own Hebrew renderings of the same msgids with the name
+# swapped. Compiled catalog: django.mo alongside
+# (msgfmt django.po -o django.mo).
+msgid ""
+msgstr ""
+"Project-Id-Version: otzar-patuach-site 1\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: he\n"
+
+#: sefaria/views.py (CustomLoginView) — browser tab title
+#: upstream he: "כניסה לחשבון בספריא"
+msgid "Log in to Sefaria"
+msgstr "כניסה לחשבון בOpenSefer"
+
+#: sefaria/views.py (CustomLoginView) — meta description
+#: upstream he: "כניסה לחשבונכם בספריא כדי להיעזר בבונה דפי המקורות, ..."
+msgid "Log in to your Sefaria account to make source sheets, write notes, and follow other Sefaria users."
+msgstr "כניסה לחשבונכם בOpenSefer כדי להיעזר בבונה דפי המקורות, לרשום הערות פרטיות על מקורות וכדי להיות בקשר עם משתמשים אחרים"
+
+#: sefaria/views.py (password reset) — meta description
+#: (untranslated upstream; rendered here in upstream's style)
+msgid "Reset your Sefaria account password."
+msgstr "איפוס סיסמת החשבון שלכם בOpenSefer."
+
+#: templates/registration/logged_out.html — browser tab title
+#: upstream he: "מנותק | ספריא"
+msgid "Logged Out | Sefaria"
+msgstr "מנותק | OpenSefer"
+
+#: reader/views.py get_page_title() — when the base title is empty the
+#: suffix itself is the gettext string (return _(suffix)). Upstream's
+#: he renderings: "ספריא: ספרייה חיה של טקסטים יהודיים" (home) and
+#: "מקורות מתוך ספריית ספריא" (topic). These entries cover the whole-
+#: title cases in the server-rendered title; the "X | <suffix>"
+#: compositions are mapped in sites/otzar/titles.py.
+msgid "Sefaria: a Living Library of Jewish Texts Online"
+msgstr "OpenSefer"
+
+msgid "Texts from the Sefaria Library"
+msgstr "מקורות מתוך OpenSefer"
+
+msgid "Sefaria Library"
+msgstr "OpenSefer"

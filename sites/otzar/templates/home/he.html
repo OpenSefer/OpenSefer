@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static %}
+{% load sefaria_tags %}
+
+{% block meta_title %}{% meta_title %}OpenSefer{% endmeta_title %}{% endblock %}
+
+{% block content %}
+<div class="otzarHome">
+    <main class="container doc static">
+        <div class="inner">
+            <div class="otzarHomeMasthead">
+                <div class="otzarHomeName">OpenSefer</div>
+                <p class="otzarHomeTagline">ספרי קודש קלאסיים בתרגום אנגלי נאמן למקור — העברית והאנגלית זו לצד זו, לרשות כל הרוצה ללמוד, ללא תשלום.</p>
+            </div>
+            <form class="otzarHomeSearch" action="/search" method="get" role="search">
+                <input class="otzarHomeSearchInput" type="search" name="q" placeholder="חיפוש בספרייה…" aria-label="חיפוש בספרייה">
+                <button class="otzarHomeSearchButton" type="submit">חיפוש</button>
+            </form>
+            <p class="otzarHomeBrowse"><a href="/texts">עיון בספרייה</a></p>
+            {% for shelf in shelves %}
+            <section class="otzarHomeShelf">
+                <h2 class="otzarHomeShelfTitle">{{ shelf.category }}</h2>
+                <ul class="otzarHomeBooks">
+                    {% for book in shelf.books %}
+                    <li class="otzarHomeBook">
+                        <a class="otzarHomeBookLink" href="{{ book.url }}">
+                            <span class="otzarHomeBookTitle">{{ book.he_title }}</span>
+                            {% if book.title %}<span class="otzarHomeBookAlt">{{ book.title }}</span>{% endif %}
+                            {% if book.author %}<span class="otzarHomeBookAuthor">{{ book.author }}</span>{% endif %}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endfor %}
+            <footer class="otzarHomeFooter">
+                <a href="/about">אודות</a>
+                <span class="otzarHomeFooterSep" aria-hidden="true">·</span>
+                <a href="/updates">עדכונים</a>
+                <span class="otzarHomeFooterSep" aria-hidden="true">·</span>
+                <a href="/privacy-policy">מדיניות פרטיות</a>
+            </footer>
+        </div>
+    </main>
+</div>
+{% endblock %}

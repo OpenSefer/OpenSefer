@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static %}
+{% load sefaria_tags %}
+
+{% block meta_title %}{% meta_title %}About | OpenSefer{% endmeta_title %}{% endblock %}
+
+{% block content %}
+<div class="superAbout">
+    <main class="container doc static">
+        <div class="inner">
+            <h1 class="aboutHeader">An Open Treasury of Seforim</h1>
+            <p>OpenSefer is an open library of classical Jewish texts in faithful English translation. We translate seforim — works of Kabbalah, Mussar, and Jewish thought — segment by segment, Hebrew and English side by side, and make them freely available to anyone who wants to learn.</p>
+            <p>See what's new: <a href="/updates">Updates</a></p>
+            <p>This library runs on <a href="https://www.sefaria.org">Sefaria</a>'s open-source platform, and many of the Hebrew texts come from Sefaria's library. If you find this useful, please <a href="https://www.sefaria.org/donate">support their work</a>.</p>
+        </div>
+    </main>
+</div>
+{% endblock %}

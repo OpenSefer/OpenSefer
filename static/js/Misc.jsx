@@ -165,31 +165,12 @@ const LoadingRing = () => (
   </div>
 );
 
-const DonateLink = ({ children, classes, source, link }) => {
-  link = link || 'default';
-  source = source || 'undefined';
-  const linkOptions = {
-    default: {
-      en: 'https://donate.sefaria.org/give/451346/#!/donation/checkout',
-      he: 'https://donate.sefaria.org/give/468442/#!/donation/checkout',
-    },
-    sustainer: {
-      en: 'https://donate.sefaria.org/give/457760/#!/donation/checkout',
-      he: 'https://donate.sefaria.org/give/478929/#!/donation/checkout',
-    },
-    dayOfLearning: {
-      en: 'https://donate.sefaria.org/sponsor',
-      he: 'https://donate.sefaria.org/sponsorhe',
-    },
-  };
-  const url = `${Sefaria._v(linkOptions[link])}?c_src=${source}`;
-
-  return (
-    <a href={url} className={classes} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  );
-};
+// OpenSefer divergence (PNSFR-9, Phase 5): DonateLink renders
+// nothing. Removal, not retargeting (owner ruling, 2026-11-11):
+// no donate.sefaria.org anchor may render anywhere. Marker:
+// otzar-misc-override-v1 (native edit, formerly a webpack wrapper).
+const DonateLink = () => null;
+DonateLink.otzarOverride = 'otzar-misc-override-v1';
 
 /**
  * Renders a list of data that can be filtered and sorted

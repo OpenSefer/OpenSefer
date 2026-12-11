@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static %}
+{% load sefaria_tags %}
+
+{% block meta_title %}{% meta_title %}אודות | OpenSefer{% endmeta_title %}{% endblock %}
+
+{% block content %}
+<div class="superAbout">
+    <main class="container doc static">
+        <div class="inner">
+            <h1 class="aboutHeader">OpenSefer של ספרי קודש</h1>
+            <p>OpenSefer הוא ספרייה פתוחה של ספרי קודש בתרגום אנגלי נאמן למקור. אנו מתרגמים ספרים מספרי הקבלה, המוסר ומחשבת ישראל, קטע אחר קטע, כשהעברית והאנגלית זו לצד זו, ומעמידים אותם לרשות כל הרוצה ללמוד, ללא תשלום.</p>
+            <p>הספרייה פועלת על גבי הפלטפורמה הפתוחה של <a href="https://www.sefaria.org">ספריא</a>, ורבים מהטקסטים העבריים מקורם בספריית ספריא. אם מצאתם תועלת באתר, אנא <a href="https://www.sefaria.org/donate">תמכו בעבודתם</a>.</p>
+        </div>
+    </main>
+</div>
+{% endblock %}
