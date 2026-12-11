@@ -73,8 +73,16 @@ Inputs
 2. A metadata JSON (see tomer-devorah.metadata.json for a complete
    example):
      title:        {"en": ..., "he": ...}   (must match book.json)
-     author:       {"en": ..., "he": ...}   (required)
+     author:       {"en": ..., "he": ...}   (required; the English
+                   display name is normalized at author-topic
+                   creation — rabbinic authors get the "R. " prefix
+                   unless an honorific form already applies)
+     author_not_rabbi: optional true to opt out of that
+                   normalization for a non-rabbi author
      author_slug:  optional; derived from author.en if absent
+                   (from the name as given, before normalization,
+                   so slugs keep the existing convention without
+                   an "r-" prefix)
      categories:   [["Mussar"], ["Kabbalah", ...]] — paths in our
                    category tree (a bare string is a 1-level path)
      category_titles: {"Mussar": {"en": ..., "he": ...}, ...} —
@@ -118,6 +126,9 @@ import os
 import re
 import sys
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from author_name_normalization import normalize_author_name  # noqa: E402
 
 # ---------------------------------------------------------------- files
 
@@ -246,7 +257,17 @@ def build_plan(book, meta, meta_dir, structure=None):
         errors.append("metadata: author.en is required")
     if not author.get("he"):
         errors.append("metadata: author.he is required")
-    plan["author"] = author
+    # Display name normalized for author-topic creation; the slug
+    # derives from the name as given, before normalization, so it
+    # matches the existing slug convention (isaac-campanton, not
+    # r-isaac-campanton). Existing author topics are never renamed:
+    # creation below only runs when the slug is missing.
+    plan["author"] = {
+        **author,
+        "en": normalize_author_name(
+            author.get("en"),
+            not_rabbi=bool(meta.get("author_not_rabbi"))),
+    }
     plan["author_slug"] = meta.get("author_slug") or (
         slugify(author["en"]) if author.get("en") else None)
 
