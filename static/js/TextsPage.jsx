@@ -183,10 +183,21 @@ const Dedication = () => {
     }
   }, []);
 
+  // Show the dedication in the interface language only: English UI
+  // reads the sheet's English column, Hebrew UI its Hebrew column,
+  // falling back to the other column when the matching one is empty.
+  const isHebrewInterface = Sefaria.interfaceLang === 'hebrew';
+  const shownLang = isHebrewInterface
+    ? dedicationData?.he
+      ? 'he'
+      : 'en'
+    : dedicationData?.en
+      ? 'en'
+      : 'he';
   return dedicationData && (dedicationData.en || dedicationData.he) ? (
-    <div className="dedication">
+    <div className="dedication" dir={shownLang === 'he' ? 'rtl' : 'ltr'}>
       <span>
-        <InterfaceText markdown={{ en: dedicationData?.en, he: dedicationData?.he }} />
+        <InterfaceText markdown={{ [shownLang]: dedicationData[shownLang] }} />
       </span>
     </div>
   ) : null;

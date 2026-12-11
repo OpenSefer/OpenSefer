@@ -296,9 +296,14 @@ class BookPage extends Component {
                     <div className="dedication">
                       <span>
                         <ContentText
+                          defaultToInterfaceOnBilingual={true}
                           html={{
-                            en: this.state.indexDetails.dedication.en,
-                            he: this.state.indexDetails.dedication.he,
+                            en:
+                              this.state.indexDetails.dedication.en ||
+                              this.state.indexDetails.dedication.he,
+                            he:
+                              this.state.indexDetails.dedication.he ||
+                              this.state.indexDetails.dedication.en,
                           }}
                         />
                       </span>
