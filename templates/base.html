@@ -7,6 +7,19 @@
 <!DOCTYPE html>
 <html lang="{{ request.LANGUAGE_CODE }}">
 <head>
+    {% comment %} OpenSefer theme, native in base.html (retired the OtzarThemeMiddleware
+       response rewrite). Order is the contract: the display-mode stamp and
+       the ground style come first, before any stylesheet, so an explicit
+       Light/Dark choice and the theme ground color are in force from the
+       first paint (no FOUC, no upstream-styled flash). The mode contract is
+       shared with static/js/common/DropdownMenu.jsx and
+       static/otzar/load-otzar-css.js: localStorage 'otzar-color-mode' in
+       system|light|dark; dark/light stamp <html data-mode>, system stamps
+       nothing and the OS color scheme drives. Silent on any error. {% endcomment %}
+    <script>(function(){try{var m=window.localStorage.getItem("otzar-color-mode");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-mode",m);}else{document.documentElement.removeAttribute("data-mode");}}catch(e){}})();</script>
+    {% comment %} Ground: the theme's --ground token (static/otzar/otzar.css light
+       #FAF4E3, dark #201507), keyed as the theme keys it. Keep in step. {% endcomment %}
+    <style>html{background:#FAF4E3}html[data-mode="dark"]{background:#201507}@media (prefers-color-scheme:dark){html:not([data-mode="light"]){background:#201507}}</style>
     {% block meta_title %}{% meta_title %}{{ title|striptags }}{% endmeta_title %}{% endblock %}
     <meta charset="utf-8"/>
     <meta name="csrf-token" content="{{ csrf_token }}"/>
@@ -274,6 +287,14 @@
     <script src="https://www.google.com/recaptcha/api.js?render=explicit&hl={% if request.interfaceLang == 'hebrew' %}he{% else %}en{% endif %}" async defer></script>
     {% endif %}
 
+    {% comment %} OpenSefer theme stylesheet and deferred scripts, after upstream's
+       stylesheets so the cascade order the theme relies on is unchanged,
+       render-blocking for the CSS. URLs go through the sefaria_tags static tag
+       loaded above, which appends a content hash
+       (?v=<md5[:8]>), so a changed file is a new cache key with no manual
+       version stamp to bump. {% endcomment %}
+    <link rel="stylesheet" href="{% static 'otzar/otzar.css' %}">
+    <script src="{% static 'otzar/load-otzar-css.js' %}" defer></script>
 </head>
  <body data-active-module="{{ active_module }}" data-render-static="{{ renderStatic }}" class="interface-{% if request.interfaceLang %}{{request.interfaceLang}}{% else %}english{% endif %}{% if EMBED %} embeded{% endif %} {% block bodyclasses %}{% endblock %}">
     {% if GOOGLE_TAG_MANAGER_CODE %}

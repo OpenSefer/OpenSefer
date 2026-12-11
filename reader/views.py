@@ -35,6 +35,7 @@ from django.utils.cache import patch_cache_control
 from django.utils.encoding import iri_to_uri
 from django.utils.html import strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie, requires_csrf_token
@@ -227,20 +228,32 @@ def get_page_title(base_title, module, page_type=""):
 
     Examples:
         >>> get_page_title("Topics", module=request.active_module, page_type=PageTypes.DEFAULT)
-        "נושאים | ספריית ספריא"  # Hebrew interface
+        "Topics | OpenSefer"  # library suffix from SITE_SETTINGS LIBRARY_NAME
 
         >>> get_page_title("My Torah Sources", module=request.active_module, page_type=PageTypes.SHEET)
         "My Torah Sources | Voices on Sefaria"  # English interface
 
     """
 
-    # Page title suffix configuration
+    # Page title suffix configuration. The library suffixes read the
+    # site package's LIBRARY_NAME (sites/<site>/site_settings.py, via
+    # SITE_SETTINGS) in the active interface language, so a non-Sefaria
+    # site brands its tab titles from its own settings; the home title
+    # is the library name alone, with no tagline. Voices suffixes are
+    # unchanged. (This replaces the sites/otzar/titles.py wrapper,
+    # which rewrote the composed title's trailing suffix at runtime.)
+    library_names = SITE_SETTINGS.get("LIBRARY_NAME") or {}
+    lang = (get_language() or "en").split("-")[0]
+    library_name = library_names.get(lang) or library_names.get("en") or "Sefaria Library"
     suffixes = {
-        PageTypes.HOME: {"voices": "Voices on Sefaria", "library": "Sefaria: a Living Library of Jewish Texts Online"},
-        PageTypes.TOPIC: {"voices": "Sheets from Voices on Sefaria", "library": "Texts from the Sefaria Library"},
+        PageTypes.HOME: {"voices": "Voices on Sefaria", "library": library_name},
+        PageTypes.TOPIC: {
+            "voices": "Sheets from Voices on Sefaria",
+            "library": _("Texts from %(library_name)s") % {"library_name": library_name},
+        },
         PageTypes.COLLECTIONS: {"voices": "Voices on Sefaria"},
         PageTypes.COLLECTION: {"voices": "Voices on Sefaria Collection"},
-        "default": {"voices": "Voices on Sefaria", "library": "Sefaria Library"},
+        "default": {"voices": "Voices on Sefaria", "library": library_name},
     }
 
     # Special case: Sheet titles need cleaning
@@ -256,6 +269,8 @@ def get_page_title(base_title, module, page_type=""):
     # This allows translators to customize the format, separator, and ordering
     if base_title:
         return _("%(title)s | %(suffix)s") % {"title": base_title, "suffix": suffix}
+    if module == "library":
+        return suffix
     return _(suffix)
 
 
