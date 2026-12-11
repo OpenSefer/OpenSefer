@@ -156,7 +156,7 @@ const Dedication = () => {
   const [dedicationData, setDedicationData] = useState(Sefaria._tableOfContentsDedications[date]);
 
   function get_google_sheet_data() {
-    const url = 'https://docs.google.com/spreadsheets/d/11c9Yw9FdfLnfbIWqvUztCt-QICW5790dfFGgXH7IB1k/edit#gid=0';
+    const url = 'https://docs.google.com/spreadsheets/d/1U9ZIlkO2r_2yXeaghssbad25VqmRBP1SR4sb6Eh_L_E/edit#gid=0';
     const query = new google.visualization.Query(url);
     query.setQuery('select A, B, C');
     query.send(processSheetsData);
