@@ -65,6 +65,8 @@ Run: python3 data/build-logos.py   (from the fork repo root)
 import base64
 import io
 import os
+import shutil
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -211,8 +213,8 @@ def main():
     wm_he = typeset(HEBREW_TEXT,
                     LATIN_FONT if HEBREW_TEXT.isascii() else HEBREW_FONT,
                     cap, tracking_em=0.13)
-    lockup_en = scaled(lockup(mark_l, wm_en), 200)
-    lockup_he = scaled(lockup(mark_l, wm_he), 200)
+    full_en, full_he = lockup(mark_l, wm_en), lockup(mark_l, wm_he)
+    lockup_en, lockup_he = scaled(full_en, 200), scaled(full_he, 200)
     print("lockup en:", lockup_en.size, " he:", lockup_he.size)
 
     # --- shadow files at upstream-relative paths --------------------
@@ -249,6 +251,22 @@ def main():
     save(lockup_en, "otzar", "logos", "otzar-lockup.png")
     save(mark.resize((512, 512), Image.LANCZOS),
          "otzar", "logos", "otzar-mark.png")
+
+    # Both static finders can serve the icon and header assets.
+    shadows = Path(ROOT, "sites/otzar/static")
+    for shadow in shadows.rglob("*"):
+        original = Path(STATIC, shadow.relative_to(shadows))
+        if shadow.is_file() and original.is_file() and shadow.suffix in {".png", ".ico", ".svg"}:
+            shutil.copyfile(original, shadow)
+
+    for lang, art, regular_size, white_size in (
+        ("english", full_en, (2061, 324), (2086, 328)),
+        ("hebrew", full_he, (2029, 319), (2054, 323)),
+    ):
+        save(art.resize(regular_size, Image.LANCZOS), "img", f"library-logo-{lang}.png")
+        white = Image.new("RGBA", white_size, "white")
+        white.putalpha(art.resize(white_size, Image.LANCZOS).getchannel("A"))
+        save(white, "img", f"library-logo-{lang}-white.png")
 
 
 if __name__ == "__main__":

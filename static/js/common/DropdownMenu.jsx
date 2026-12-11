@@ -323,7 +323,7 @@ function otzarReadMode() {
     const m = window.localStorage.getItem(OTZAR_MODE_STORAGE_KEY);
     return OTZAR_MODES.indexOf(m) >= 0 ? m : 'system';
   } catch (e) {
-    return 'system';
+    return typeof document !== 'undefined' && document.documentElement.getAttribute('data-mode') || 'system';
   }
 }
 

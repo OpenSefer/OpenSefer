@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-_cache = {"mtime": None, "books": []}
+_cache = (None, [])
 
 
 def pdf_dir():
@@ -40,42 +40,41 @@ def normalize_title(title):
 
 
 def _books():
+    global _cache
     manifest = pdf_dir() / "manifest.json"
     try:
-        mtime = manifest.stat().st_mtime
-    except OSError:
+        stat = manifest.stat()
+        key = (manifest, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        if key == _cache[0]:
+            return _cache[1]
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return []
-    if _cache["mtime"] != mtime:
-        try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            _cache["books"] = data.get("books") or []
-        except (OSError, ValueError):
-            _cache["books"] = []
-        _cache["mtime"] = mtime
-    return _cache["books"]
+    rows = data.get("books") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+    books = [row for row in rows if isinstance(row, dict)
+             and isinstance(row.get("slug"), str) and _SLUG_RE.fullmatch(row["slug"])
+             and isinstance(row.get("sefaria_title"), str) and row["sefaria_title"].strip()]
+    _cache = key, books
+    return books
 
 
 def title_map():
     """{normalized Sefaria title: slug} for every book whose PDF is
     actually present in the store — a manifest row whose file was
     never delivered must not grow a link."""
-    out = {}
-    for book in _books():
-        slug = book.get("slug") or ""
-        title = book.get("sefaria_title") or ""
-        if title and _SLUG_RE.match(slug) and (pdf_dir() / f"{slug}.pdf").is_file():
-            out[normalize_title(title)] = slug
-    return out
+    return {normalize_title(entry["title"]): entry["slug"] for entry in entries()}
 
 
 def pdf_file(slug):
     """The Path of a book's PDF, or None. The slug is validated
     against the same alphabet the store's filenames use, so nothing
     outside the directory is reachable through this path."""
-    if not slug or not _SLUG_RE.match(slug):
+    if not slug or not _SLUG_RE.fullmatch(slug):
         return None
     path = pdf_dir() / f"{slug}.pdf"
-    return path if path.is_file() else None
+    return path if path.resolve().parent == pdf_dir().resolve() and path.is_file() else None
 
 
 def entries():
@@ -85,7 +84,7 @@ def entries():
     for book in _books():
         slug = book.get("slug") or ""
         title = book.get("sefaria_title") or ""
-        if title and _SLUG_RE.match(slug) and (pdf_dir() / f"{slug}.pdf").is_file():
+        if pdf_file(slug):
             out.append({
                 "title": title,
                 "slug": slug,

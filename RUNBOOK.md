@@ -242,13 +242,14 @@ the script only starts the elasticsearch service.
 
 ### 5.1 Schema
 
-Apply the patched schema once, after the pgvector service first
-starts. The step is idempotent. The schema is the fork's
-`semantic_search/sql/schema.sql`, already patched to 1024-dim.
+From the checkout root, initialize the vector database for the local BGE-M3
+embedder. Its vectors have 1024 dimensions. The same schema defaults to 1536
+for deployments that use Gemini. Reapplying it checks the stored dimensions.
 
 ```sh
-docker exec -i sefaria-otzar-pgvector-1 psql -U pgvector -d pgvector \
-  -v ON_ERROR_STOP=1 -f - < Sefaria-Project/semantic_search/sql/schema.sql
+docker compose -f deploy/docker-compose.otzar.yml exec -T pgvector \
+  sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v otzar_local=on -f -' \
+  < semantic_search/sql/schema.sql
 ```
 
 ### 5.2 Embed pass
@@ -257,7 +258,7 @@ Run the batch job from the web image's environment. It is
 change-detected and resumable. Re-run it freely.
 
 ```sh
-docker compose -f docker-compose.otzar.yml run --rm web \
+docker compose -f deploy/docker-compose.otzar.yml run --rm web \
   python /app/data/embed_library_local.py
 ```
 
@@ -337,17 +338,11 @@ DJANGO_SETTINGS_MODULE=sefaria.settings PYTHONPATH=/app \
     --dry-run          # validate + print the plan, write nothing
 ```
 
-Drop `--dry-run` to load. Re-running on the same title is a clean
-replace: the title's old version documents and search entries are
-removed and rewritten from the files. To correct a book, fix the
-pipeline output and re-run the tool.
-
-Invocation note: the loader's verification step probes the site
-over HTTP. Only `http://127.0.0.1:8000` passes from inside the
-stack (the public name is behind Cloudflare Access; the compose
-service name `web` is rejected by Django's `ALLOWED_HOSTS` with
-a 400). Run the loader in a container that shares the web
-container's network namespace.
+Drop `--dry-run` to publish both editions. Set `OTZAR_IMPORT_USER_ID` to
+attribute edits to the import account. The default is the system ID 0.
+The poller verifies the result at `http://web:8000` from a one-off Compose web
+service. When running inside the serving web container, verification defaults
+to `http://127.0.0.1:8000`.
 
 A successful load ends in `LOAD COMPLETE` (verification and embed
 step included). Every load ends with step 10: the title is embedded

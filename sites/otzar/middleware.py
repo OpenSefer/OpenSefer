@@ -78,7 +78,7 @@ from django.contrib.staticfiles.storage import staticfiles_storage
 # a new cache key, so a bumped theme takes effect immediately.
 # This stamp is the single version for theme delivery — the loader
 # script carries no version of its own (it only loads fonts now).
-_LOADER_VERSION = "20261125.24"
+_LOADER_VERSION = "20261210.1"
 
 # Pre-paint display-mode stamp. The display-mode contract is shared
 # by three implementations and must be kept in step with the other

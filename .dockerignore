@@ -4,3 +4,8 @@
 /.idea
 /.pytest_cache
 /.secrets
+**/.env
+**/.env.*
+**/*.env
+**/local_settings.py
+**/db.sqlite3*

@@ -9,8 +9,7 @@ This repository is a fork of [Sefaria/Sefaria-Project](https://github.com/Sefari
 
 ## How OpenSefer differs from upstream
 
-The application code is upstream's. The fork's differences are its
-documentation and project surfaces:
+OpenSefer extends the reader, site package, ingest tools and semantic search. The shared-code changes and deployment differences are recorded in [DIVERGENCE.md](DIVERGENCE.md). Other project surfaces include
 
 - `README.mkd` and this file are OpenSefer's own documentation, and
   `AGENTS.md` identifies the fork in its framing.

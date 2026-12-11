@@ -83,7 +83,7 @@ SIMPLE_JWT = {
 SITE_PACKAGE = "sites.otzar"
 
 _PUBLIC_HOST = os.environ.get("OTZAR_PUBLIC_HOST", "otzar.rabbihecht.com")
-_PUBLIC_URL = os.environ.get("OTZAR_PUBLIC_URL", f"https://{_PUBLIC_HOST}")
+_PUBLIC_URL = (os.environ.get("OTZAR_PUBLIC_URL") or f"https://{_PUBLIC_HOST}").rstrip("/")
 
 ALLOWED_HOSTS = [
     "127.0.0.1",
@@ -91,9 +91,10 @@ ALLOWED_HOSTS = [
     "[::1]",
     "localhost",
     "voices.localhost",
+    "web",
     _PUBLIC_HOST,
 ]
-CSRF_TRUSTED_ORIGINS = [f"https://{_PUBLIC_HOST}"]
+CSRF_TRUSTED_ORIGINS = [_PUBLIC_URL]
 FRONT_END_URL = _PUBLIC_URL
 
 # Both modules point at the public host, both languages. The

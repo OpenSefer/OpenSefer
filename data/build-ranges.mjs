@@ -53,6 +53,8 @@
 // Hebrew name below.
 
 import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import { HDate, gematriya } from '@hebcal/core';
 import { getLeyningOnDate } from '@hebcal/leyning';
 
@@ -106,8 +108,18 @@ const heHaft = (haft) => {
     .join(', ');
 };
 
-const pkgVersion = (name) =>
-  JSON.parse(fs.readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), 'utf8')).version;
+const pkgVersion = (name) => {
+  let dir = path.dirname(fileURLToPath(import.meta.resolve(name)));
+  while (dir !== path.dirname(dir)) {
+    const manifest = path.join(dir, 'package.json');
+    if (fs.existsSync(manifest)) {
+      const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      if (pkg.name === name) return pkg.version;
+    }
+    dir = path.dirname(dir);
+  }
+  throw new Error('Package metadata missing for ' + name);
+};
 
 // Leyning compresses a same-chapter span ("Obadiah 1:1-21");
 // the displayed form is always the full one ("Obadiah

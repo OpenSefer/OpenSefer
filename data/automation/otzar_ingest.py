@@ -64,8 +64,7 @@ import stage_book  # noqa: E402
 TRANSLATIONS = Path(os.environ.get(
     "OTZAR_TRANSLATIONS_DIR",
     str(oc.AUTO_DIR / "translations-clone")))
-STAGING_ROOT = Path(os.environ.get(
-    "OTZAR_STAGING_DIR", str(oc.DATA_DIR)))
+STAGING_ROOT = Path(os.environ.get("OTZAR_STAGING_DIR", oc.DATA_DIR)).resolve()
 STATE_PATH = oc.STATE_DIR / "ingest-state.json"
 VERIFY_BASE = os.environ.get("OTZAR_VERIFY_BASE_URL",
                              "http://127.0.0.1:8090")
@@ -136,6 +135,8 @@ def loadable_inputs(workspace: Path, cfg) -> list:
     files = []
     for rel in rels:
         p = workspace / rel
+        if not p.resolve().is_relative_to(workspace.resolve()):
+            raise stage_book.ConvertError(f"book input is outside its workspace: {rel}")
         if p.is_file():
             files.append(p)
     return sorted(set(files))
@@ -168,7 +169,9 @@ def code_hash() -> str:
     import hashlib
     h = hashlib.sha256()
     for path in (Path(__file__), Path(stage_book.__file__),
-                 oc.DATA_DIR / "load-book.py"):
+                 Path(oc.__file__), Path(stage_book.markup_to_html.__file__),
+                 oc.REPO_ROOT / "data" / "author_name_normalization.py",
+                 oc.REPO_ROOT / "data" / "load-book.py"):
         try:
             h.update(path.read_bytes())
         except OSError:
@@ -179,9 +182,9 @@ def code_hash() -> str:
 def loader_run(slug_dir: str, metadata_name: str, *, dry_run: bool,
                structure=None, log: oc.Logger, tag: str):
     args = ["python", "/app/data/load-book.py",
-            "--book", f"/app/otzar-data/{slug_dir}/book.json",
+            "--book", f"/app/otzar-data/{STAGING_ROOT.relative_to(oc.DATA_DIR) / slug_dir}/book.json",
             "--metadata",
-            f"/app/otzar-data/{slug_dir}/{metadata_name}"]
+            f"/app/otzar-data/{STAGING_ROOT.relative_to(oc.DATA_DIR) / slug_dir}/{metadata_name}"]
     if dry_run:
         args.append("--dry-run")
     else:
@@ -228,7 +231,7 @@ def apply_alt_titles(log: oc.Logger) -> tuple:
 
 def census(log: oc.Logger):
     rc, out = oc.run_django_script(
-        "/app/otzar-automation/site_census.py",
+        "/app/data/automation/site_census.py",
         name="otzar-ingest-census", timeout=1800)
     if rc != 0:
         log.log(f"census FAILED rc={rc}: {out[-500:]}")
@@ -254,7 +257,7 @@ def smoke_checks(title_en: str, want_segments: int,
         segment;
       * the TOC entry exists (/api/shape names the book)."""
     import html as html_mod
-    title_url = title_en.replace(" ", "_")
+    title_url = urllib.parse.quote(title_en.replace(" ", "_"), safe="")
     results = []
 
     def get(path):
@@ -294,7 +297,7 @@ def smoke_checks(title_en: str, want_segments: int,
         else:
             def flatten(node, prefix=()):
                 if isinstance(node, int):
-                    ref = title_url + "." + ".".join(
+                    ref = title_en + "." + ".".join(
                         map(str, prefix))
                     sections.append((ref, ref + ".1", node))
                 elif isinstance(node, list):
@@ -337,7 +340,7 @@ def smoke_checks(title_en: str, want_segments: int,
         first_ref = sections[0][1]
         try:
             status, page = get(
-                f"/{first_ref.replace(' ', '_')}")
+                "/" + urllib.parse.quote(first_ref.replace(" ", "_"), safe=""))
             plain = html_mod.unescape(
                 re.sub(r"<[^>]+>", " ", page))
             # The reader carries the segment text in an embedded
@@ -370,7 +373,7 @@ def version_brand_check(title_en: str, log: oc.Logger) -> bool:
     the version records with it; this check makes such a load
     fail verification instead (the loaded hash is not recorded,
     so the book is retried once its record is corrected)."""
-    title_url = title_en.replace(" ", "_")
+    title_url = urllib.parse.quote(title_en.replace(" ", "_"), safe="")
     try:
         with urllib.request.urlopen(
                 VERIFY_BASE + f"/api/texts/versions/{title_url}",
@@ -420,7 +423,7 @@ def regenerate_updates_figures(census_data, log: oc.Logger) -> bool:
     per-book shelf list. Prose entries for individual books are
     written by humans; the automation never invents them. If a
     loaded title has no shelf line yet, that is reported loudly."""
-    updates_path = oc.ROOT / "Sefaria-Project" / "sites" / "otzar" / \
+    updates_path = oc.REPO_ROOT / "sites" / "otzar" / \
         "templates" / "static" / "updates.html"
     if not updates_path.is_file():
         log.log("updates: template not found — figures NOT "
@@ -433,12 +436,17 @@ def regenerate_updates_figures(census_data, log: oc.Logger) -> bool:
     total_segments = totals["segments_per_language"]
     from datetime import datetime
     month = datetime.now().strftime("%B %Y")
+    from html import escape
+
+    def label(value):
+        return escape(value or "—").replace("{", "&#123;")
+
     shelf = []
     for t in titles:
         shelf.append(
-            f"<b>{t['title']}</b>, by {t['author_en'] or '—'} — "
+            f"<b>{label(t['title'])}</b>, by {label(t['author_en'])} — "
             f"{t['segments'].get('he', 0):,} segments "
-            f"({t['category'] or '—'}).<br>")
+            f"({label(t['category'])}).<br>")
     block = (
         f"<h2>{month} — {number_word(n).capitalize()} seforim</h2>\n"
         f"            <p>The library has grown to "
@@ -455,7 +463,7 @@ def regenerate_updates_figures(census_data, log: oc.Logger) -> bool:
         log.log("updates: census block pattern not found — figures "
                 "NOT regenerated")
         return False
-    new_text = pat.sub(block, text, count=1)
+    new_text = pat.sub(lambda _: block, text, count=1)
     if new_text != text:
         updates_path.write_text(new_text, encoding="utf-8")
         log.log(f"updates: census block regenerated "
@@ -557,7 +565,7 @@ def main():
 
     workspaces = []
     for child in sorted(TRANSLATIONS.iterdir()):
-        if child.is_dir() and (child / "site.json").is_file():
+        if not child.is_symlink() and child.is_dir() and (child / "site.json").is_file():
             workspaces.append(child)
     all_book_dirs = [d.name for d in sorted(TRANSLATIONS.iterdir())
                      if d.is_dir() and not d.name.startswith(".")
@@ -569,25 +577,36 @@ def main():
                 f"guessed): {', '.join(no_config)}")
 
     changed = []
+    candidates = []
+    from collections import Counter
     for ws in workspaces:
-        slug = ws.name
-        if slug in PINNED_SLUGS:
-            skipped.append(slug + " (pinned)")
-            log.log(f"pinned: {slug} — auto-load suppressed "
-                    "(PINNED_SLUGS)")
-            continue
         try:
             cfg = stage_book.load_site_config(ws)
-        except stage_book.ConvertError as e:
-            failed.append((slug, "config", str(e)))
+            candidates.append((ws, cfg))
+        except (ValueError, OSError, stage_book.ConvertError) as e:
+            failed.append((ws.name, "config", str(e)))
+    destinations = Counter(stage_book.staged_as(cfg) for _, cfg in candidates)
+    slugs = Counter(cfg["slug"] for _, cfg in candidates)
+    for ws, cfg in candidates:
+        slug = cfg["slug"]
+        destination = stage_book.staged_as(cfg)
+        if {slug, destination, ws.name} & PINNED_SLUGS:
+            skipped.append(slug + " (pinned)")
             continue
-        files = loadable_inputs(ws, cfg)
-        h = tree_hash(ws, files)
+        if destinations[destination] > 1 or slugs[slug] > 1:
+            failed.append((slug, "config", "duplicate slug or staging directory"))
+            continue
+        try:
+            files = loadable_inputs(ws, cfg)
+            h = tree_hash(ws, files)
+        except (ValueError, OSError, stage_book.ConvertError) as e:
+            failed.append((slug, "inputs", str(e)))
+            continue
         st = books_state.get(slug, {})
-        if h == st.get("loaded_hash"):
+        if st.get("status") == "loaded" and h == st.get("loaded_hash"):
             skipped.append(slug)
         elif h == st.get("attempted_hash") and \
-                st.get("status") == "failed" and not code_changed:
+                st.get("status") in ("failed", "smoke-failed") and not code_changed:
             skipped.append(slug + " (failed, unchanged)")
         else:
             changed.append((ws, cfg, h))
@@ -608,7 +627,7 @@ def main():
         # 1. convert
         staging_dir = STAGING_ROOT / staged_name
         try:
-            report = stage_book.convert(ws, staging_dir,
+            report = stage_book.convert_isolated(ws, staging_dir,
                                         source_ref=commit)
         except stage_book.ConvertError as e:
             stage_name = "convert"
@@ -685,7 +704,7 @@ def main():
             failed.append((slug, "smoke",
                            "post-load smoke checks failed (the "
                            "load itself completed — see log)"))
-            entry.update({"status": "smoke-failed",
+            entry.update({"status": "smoke-failed", "last_error": "post-load smoke checks failed",
                           "attempted_hash": h})
             oc.save_json_file(STATE_PATH, state)
             return

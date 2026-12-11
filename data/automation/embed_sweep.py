@@ -7,15 +7,9 @@ semantic search. This sweep makes that debt self-clearing:
   1. Census every title in the site's Index (site_census.py, the
      Nov 12 counting method): segments per language vs segments
      covered by embedding, per title.
-  2. For every title with a shortfall, embed the missing chunks
-     through the SAME embed path the loader's step 10 uses —
-     data/embed_library_local.py, invoked per title. That job is
-     change-detected and resumable at unit granularity, so a title
-     with no shortfall costs one no-op pass, a killed sweep resumes
-     where it left off, and chunks are never duplicated.
-  3. Re-census and report: titles checked, titles with shortfall,
-     chunks embedded per title, totals before/after, any title
-     still short (with the error).
+  2. Run the change-detected embedder across the library. Editing text
+     or removing a version can leave the coverage count unchanged.
+  3. Re-census and report remaining gaps and job failures.
 
 Coordination (B.3): the sweep takes the ONE shared embed lock
 (otzar_common.EmbedLock). If the lock is held, or an
@@ -47,7 +41,7 @@ EXIT_OK, EXIT_SHORT, EXIT_ERROR, EXIT_DEFERRED = 0, 1, 2, 3
 
 def census(log):
     rc, out = oc.run_django_script(
-        "/app/otzar-automation/site_census.py",
+        "/app/data/automation/site_census.py",
         name="otzar-sweep-census", timeout=1800)
     if rc != 0:
         log.log(f"census FAILED rc={rc}: {out[-800:]}")
@@ -67,22 +61,6 @@ def shortfall(title_row):
     cov = title_row["segments_covered"]
     return (seg.get("he", 0) - cov.get("he", 0)) + \
         (seg.get("en", 0) - cov.get("en", 0))
-
-
-def embed_title(title, log):
-    rc, out = oc.run_container(
-        ["python", "/app/data/embed_library_local.py",
-         "--index-title", title],
-        name="otzar-sweep-embed", timeout=60 * 60 * 6)
-    chunks = None
-    units = None
-    for line in out.splitlines():
-        log.log(f"  embed[{title}]: {line}")
-        if "Chunks written:" in line:
-            chunks = line.rsplit(":", 1)[1].strip()
-        if "Units embedded:" in line:
-            units = line.rsplit(":", 1)[1].strip()
-    return rc, chunks, units, out
 
 
 def main():
@@ -116,23 +94,12 @@ def main():
         if before is None:
             return EXIT_ERROR
         bt = before["totals"]
-        log.log(f"sweep census BEFORE: {bt['titles']} titles, "
-                f"{bt['segments_per_language']:,} segments/language "
-                f"({2 * bt['segments_per_language']:,} segment-"
-                f"language units), covered "
-                f"{bt['segments_covered_per_language']:,}, "
-                f"chunks {bt['chunks']:,}")
-
         short = [t for t in before["titles"] if shortfall(t) > 0]
-        log.log(f"titles with shortfall: "
-                f"{[t['title'] for t in short] or 'none'}")
-        embedded = []
-        errors = []
-        for t in short:
-            rc, chunks, units, _out = embed_title(t["title"], log)
-            if rc != 0:
-                errors.append((t["title"], f"embed rc={rc}"))
-            embedded.append((t["title"], units, chunks))
+        log.log(f"titles with shortfall before sweep: {[t['title'] for t in short]}")
+        rc, output = oc.run_container(["python", "/app/data/embed_library_local.py"],
+                                      name="otzar-sweep-embed", timeout=24 * 60 * 60)
+        for line in output.splitlines():
+            log.log(line)
 
         after = census(log)
         if after is None:
@@ -143,27 +110,24 @@ def main():
         lines = [
             f"titles checked: {at['titles']}",
             f"titles with shortfall at start: {len(short)}",
-            *[f"  ~ {title}: {units} units embedded, "
-              f"{chunks} chunks written"
-              for title, units, chunks in embedded],
+            f"embed job exit code: {rc}",
             f"totals before: covered "
             f"{bt['segments_covered_per_language']:,} / "
-            f"{2 * bt['segments_per_language']:,} segment-language "
+            f"{bt['segment_language_units']:,} segment-language "
             f"units; chunks {bt['chunks']:,}",
             f"totals after:  covered "
             f"{at['segments_covered_per_language']:,} / "
-            f"{2 * at['segments_per_language']:,} segment-language "
+            f"{at['segment_language_units']:,} segment-language "
             f"units; chunks {at['chunks']:,}",
             f"titles still short: {len(still_short)}",
             *[f"  ! {t['title']}: short "
               f"{shortfall(t)} segment-language units"
               for t in still_short],
-            *[f"  ! {title}: {err}" for title, err in errors],
         ]
         log.summary_block("EMBED SWEEP SUMMARY", lines)
         (oc.STATE_DIR / "last-sweep-summary.txt").write_text(
             "\n".join(lines) + "\n", encoding="utf-8")
-        return EXIT_SHORT if (still_short or errors) else EXIT_OK
+        return EXIT_SHORT if (still_short or rc) else EXIT_OK
     finally:
         lock.release()
 

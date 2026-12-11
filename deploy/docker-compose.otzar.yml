@@ -51,6 +51,9 @@ services:
       - embedder
     environment:
       PYTHONUNBUFFERED: "1"
+      PYTHONPATH: /app
+      DJANGO_SETTINGS_MODULE: sefaria.settings
+      OTZAR_IMPORT_USER_ID: ${OTZAR_IMPORT_USER_ID:-0}
       DEBUG: ${DEBUG:-false}
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in the deployment environment}
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in the deployment environment}
@@ -62,7 +65,7 @@ services:
       SEMANTIC_EMBEDDER_BACKEND: local
       LOCAL_EMBEDDER_URL: http://embedder:8000
       OTZAR_PUBLIC_HOST: ${OTZAR_PUBLIC_HOST:-otzar.rabbihecht.com}
-      OTZAR_PUBLIC_URL: ${OTZAR_PUBLIC_URL:-https://otzar.rabbihecht.com}
+      OTZAR_PUBLIC_URL: ${OTZAR_PUBLIC_URL:-}
 
   node:
     image: "node:20-bookworm"

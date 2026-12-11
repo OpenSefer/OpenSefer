@@ -41,9 +41,24 @@ run_es() {
       run --rm --no-deps "${opts[@]}" elasticsearch "$@" )
 }
 plugin_list() {
-  run_es --entrypoint bin/elasticsearch-plugin -- list 2>/dev/null || true
+  run_es -T --entrypoint bin/elasticsearch-plugin -- list
 }
-installed() { plugin_list | grep -qx "$1"; }
+installed_plugins="$(plugin_list)"
+installed() { grep -Fxq "$1" <<< "$installed_plugins"; }
+
+python3 - "$HERE/es-plugins-manifest.json" <<'PYVERIFY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+manifest = Path(sys.argv[1])
+for plugin in json.loads(manifest.read_text())["plugins"]:
+    if plugin.get("vendored"):
+        archive = manifest.parent.parent / plugin["vendored_file"]
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != plugin["vendored_file_sha256"]:
+            sys.exit(f"Archive checksum mismatch for {archive.name}")
+PYVERIFY
 
 # analysis-icu downloads from artifacts.elastic.co - needs egress.
 if installed analysis-icu; then
@@ -72,7 +87,7 @@ done
 # es-plugins volume is mounted.
 echo "installed plugins:"
 plugin_list
-python3 - "$HERE/es-plugins-manifest.json" <<'PYEOF' > /tmp/es-plugins-expected.txt
+python3 - "$HERE/es-plugins-manifest.json" <<'PYEOF' | run_es -T --entrypoint sha256sum -- -c -
 import json, sys
 manifest = json.load(open(sys.argv[1]))
 for plugin in manifest["plugins"]:
@@ -81,13 +96,4 @@ for plugin in manifest["plugins"]:
     for fname, want in plugin["installed_files_sha256"].items():
         print(want, f"/usr/share/elasticsearch/plugins/{plugin['name']}/{fname}")
 PYEOF
-while read -r want path; do
-  got="$(run_es --entrypoint sha256sum -- "$path" 2>/dev/null | awk '{print $1}')"
-  if [ "$got" = "$want" ]; then
-    echo "OK $path"
-  else
-    echo "MISMATCH $path (want $want, got ${got:-none})" >&2
-    exit 1
-  fi
-done < /tmp/es-plugins-expected.txt
 echo "es-plugins volume ready - now (re)start the elasticsearch service."

@@ -91,7 +91,7 @@
       var m = window.localStorage.getItem(STORAGE_KEY);
       return MODES.indexOf(m) >= 0 ? m : "system";
     } catch (e) {
-      return "system";
+      return document.documentElement.getAttribute("data-mode") || "system";
     }
   }
 
@@ -181,9 +181,12 @@
   }
 
   function ensureRow() {
-    var anchor = document.querySelector(".mobileInterfaceLanguageToggle");
-    if (!anchor || !anchor.parentNode) return;
+    var anchor = document.querySelector(".mobileInterfaceLanguageToggle:not(.otzarModeRow)");
     var row = document.getElementById(ROW_ID);
+    if (!anchor) {
+      if (row) row.remove();
+      return;
+    }
     if (row) {
       if (row.previousElementSibling === anchor) {
         syncRow(row);
@@ -224,7 +227,9 @@
     var row = document.getElementById(ROW_ID);
     if (row) syncRow(row);
   });
-  window.addEventListener("storage", function () {
+  window.addEventListener("storage", function (event) {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    stampMode(readMode());
     var row = document.getElementById(ROW_ID);
     if (row) syncRow(row);
   });

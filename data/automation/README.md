@@ -8,11 +8,13 @@ Nov 12, 2026; they run on the VPS, against the deployed instance at
 |---|---|
 | `stage_book.py` | **The canonical staging converter (A.4).** One converter, workspace → the staging shape `load-book.py` consumes. Replaces the per-book one-off converters of the Nov 12 imports. |
 | `markup_to_html.py` | The staging-boundary asterisk→HTML converter (Addenda 53/61), applied by `stage_book.py` at staging time. Pipeline sources keep their `**` print markup; only staged files are converted. |
-| `otzar_ingest.py` | **Spec A poller.** Every 15 min (systemd timer): fetch translations master, tree-hash each book's loadable inputs, convert + load the changed books (embedding on), re-apply alt titles, smoke-check, recount the library, regenerate the /updates census figures. |
-| `embed_sweep.py` | **Spec B sweep.** Nightly 03:30 America/New_York: census embedding coverage per title; embed every shortfall through the loader's own embed path (`embed_library_local.py`). |
+| `otzar_ingest.py` | **Spec A poller.** Every 15 min (systemd timer): fetch translations master, tree-hash each book's loadable inputs, convert and load changed books with deferred embedding, re-apply alt titles, smoke-check, recount the library, regenerate the /updates census figures. |
+| `embed_sweep.py` | **Spec B sweep.** Nightly 03:30 America/New_York: census embedding coverage per title; check every title for edited or removed content through the loader's own embed path (`embed_library_local.py`). |
 | `site_census.py` | Read-only census run inside a one-off web container (Mongo segment counts — the Nov 12 method — ES totals, pgvector coverage). Shared by both automations. |
 | `otzar_common.py` | Shared machinery: the one embed lock, one-off-container runner, deferral checks, logging. |
 | `otzar-ingest.service/.timer`, `otzar-embed-sweep.service/.timer` | systemd units (installed to `/etc/systemd/system/`). |
+
+Run the timers from the fork checkout with the deployment's Compose project name and environment. Export `OTZAR_DATA_DIR` to the same host path supplied to Compose if overriding its default. The poller stages books in this directory, or in its `OTZAR_STAGING_DIR` subdirectory. Each conversion runs in a separate network-isolated Python container. The web jobs use the deployed Compose configuration and the internal web service for verification.
 
 ## The shared lock and deferral (B.3)
 

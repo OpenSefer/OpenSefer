@@ -2,7 +2,10 @@ from typing import Optional
 
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from django.db.models import Count, F, Q
 from pgvector.django import CosineDistance, VectorField
+
+from semantic_search.embedder import embedding_dimensions
 
 DEFAULT_CHUNKING_SCHEME_ID = 1
 DEFAULT_EMBEDDING_MODEL_ID = 1
@@ -24,7 +27,7 @@ class SemanticTextChunk(models.Model):
     version_title = models.TextField()
     direction = models.TextField()
     text = models.TextField()
-    embedding = VectorField(dimensions=1024)  # Otzar local patch (Addendum 64): bge-m3 is 1024-dim
+    embedding = VectorField(dimensions=embedding_dimensions())
     primary_category = models.TextField(null=True)
     all_categories = ArrayField(models.TextField(), default=list)
     is_primary = models.BooleanField(null=True)
@@ -142,6 +145,15 @@ class ChunkMetadata(models.Model):
             update_fields=_CHUNK_UPSERT_UPDATE_FIELDS,
         )
 
+    @classmethod
+    def unit_coverage(cls, chunking_scheme_id=DEFAULT_CHUNKING_SCHEME_ID,
+                      embedding_model_id=DEFAULT_EMBEDDING_MODEL_ID, **filters):
+        return (cls.objects.filter(chunking_scheme_id=chunking_scheme_id, **filters)
+                .values("index_title", "language", "version_title", "chunked_from_ref")
+                .annotate(chunks=Count("id", distinct=True),
+                          embedded=Count("id", filter=Q(vectors__embedding_model_id=embedding_model_id),
+                                         distinct=True)))
+
     def get_indexed_unit_refs(
         self,
         index_title: str,
@@ -157,17 +169,9 @@ class ChunkMetadata(models.Model):
         a prior run died between the metadata upsert and the vectors upsert) must not be
         treated as done.
         """
-        return set(
-            ChunkMetadata.objects.filter(
-                index_title=index_title,
-                language=language,
-                version_title=version_title,
-                chunking_scheme_id=chunking_scheme_id,
-                vectors__embedding_model_id=embedding_model_id,
-            )
-            .values_list("chunked_from_ref", flat=True)
-            .distinct()
-        )
+        coverage = self.unit_coverage(chunking_scheme_id, embedding_model_id, index_title=index_title,
+                                      language=language, version_title=version_title)
+        return {row["chunked_from_ref"] for row in coverage.filter(chunks=F("embedded"))}
 
     def bulk_delete(self, ids: list) -> None:
         ChunkMetadata.objects.filter(id__in=ids).delete()
@@ -196,7 +200,7 @@ class Vector(models.Model):
     )
     embedding_model_id = models.SmallIntegerField(default=DEFAULT_EMBEDDING_MODEL_ID)
     text = models.TextField()
-    embedding = VectorField(dimensions=1024)  # Otzar local patch (Addendum 64): bge-m3 is 1024-dim
+    embedding = VectorField(dimensions=embedding_dimensions())
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

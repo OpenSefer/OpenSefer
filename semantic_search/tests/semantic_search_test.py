@@ -226,37 +226,16 @@ class TestVectorUpsert:
 
 
 class TestGetIndexedUnitRefs:
-    def test_returns_a_set(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = [
-            "Genesis 1",
-            "Genesis 1",
-            "Genesis 2",
-        ]
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            result = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
-        assert isinstance(result, set)
-        assert result == {"Genesis 1", "Genesis 2"}
+    def test_only_complete_units_are_returned(self):
+        from django.db.models import F
 
-    def test_filters_by_index_language_version_scheme_and_embedding_model(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = []
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            ChunkMetadata().get_indexed_unit_refs("Mishnah Berakhot", "he", "Torat Emet 357")
-        mock_objects.filter.assert_called_once_with(
-            index_title="Mishnah Berakhot",
-            language="he",
-            version_title="Torat Emet 357",
-            chunking_scheme_id=DEFAULT_CHUNKING_SCHEME_ID,
-            vectors__embedding_model_id=DEFAULT_EMBEDDING_MODEL_ID,
-        )
-
-    def test_empty_queryset_returns_empty_set(self):
-        mock_objects = MagicMock()
-        mock_objects.filter.return_value.values_list.return_value.distinct.return_value = []
-        with patch("semantic_search.models.ChunkMetadata.objects", mock_objects):
-            result = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
-        assert result == set()
+        with patch.object(ChunkMetadata, "unit_coverage") as coverage:
+            coverage.return_value.filter.return_value = [{"chunked_from_ref": "Genesis 2"}]
+            refs = ChunkMetadata().get_indexed_unit_refs("Genesis", "en", "SCT")
+        assert refs == {"Genesis 2"}
+        coverage.assert_called_once_with(DEFAULT_CHUNKING_SCHEME_ID, DEFAULT_EMBEDDING_MODEL_ID,
+                                         index_title="Genesis", language="en", version_title="SCT")
+        coverage.return_value.filter.assert_called_once_with(chunks=F("embedded"))
 
 
 # ---------------------------------------------------------------------------

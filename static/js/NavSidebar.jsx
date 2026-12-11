@@ -123,19 +123,6 @@ const otzarSchedulesEntry = () => {
   }
 };
 
-const otzarTransformModules = (sidebarModules) =>
-  Array.isArray(sidebarModules)
-    ? sidebarModules
-        .filter((m) => !m || !OTZAR_REMOVED_MODULE_TYPES.has(m.type))
-        .map((m) =>
-          m && m.type === 'AboutSefaria'
-            ? { type: 'TitledText', props: { title: OTZAR_ABOUT.title, text: OTZAR_ABOUT.body } }
-            : m
-        )
-        .map((m) => (m && m.type === 'LearningSchedules' ? otzarSchedulesEntry() : m))
-        .filter((m) => m != null)
-    : sidebarModules;
-
 const NavSidebar = ({ sidebarModules, includeFooter = true }) => {
   return (
     <aside
@@ -143,7 +130,7 @@ const NavSidebar = ({ sidebarModules, includeFooter = true }) => {
       role="complementary"
       aria-label={Sefaria._('nav_sidebar.sidebar_navigation')}
     >
-      {otzarTransformModules(sidebarModules).map((m, i) => (
+      {sidebarModules.filter(Boolean).map((m, i) => (
         <SidebarModules type={m.type} props={m.props || {}} key={i} />
       ))}
       {!!includeFooter && <SidebarFooter />}
@@ -169,7 +156,7 @@ const SidebarModules = ({ type, props }) => {
   if (type === 'LearningSchedules') {
     const entry = otzarSchedulesEntry();
     if (!entry) return null;
-    return <TitledText {...entry.props} />;
+    return <TitledText {...entry.props} hideTitle={props?.hideTitle} />;
   }
   if (OTZAR_REMOVED_MODULE_TYPES.has(type)) {
     return null;
@@ -234,10 +221,10 @@ const SidebarModuleTitle = ({ children, en, he }) => {
   return <h1>{content}</h1>;
 };
 
-const TitledText = ({ children, title, text }) => {
+const TitledText = ({ children, title, text, hideTitle }) => {
   return (
     <SidebarModule>
-      <SidebarModuleTitle en={title.en} he={title.he} />
+      {!hideTitle && <SidebarModuleTitle en={title.en} he={title.he} />}
       <p className="sidebarModuleText">
         <InterfaceText markdown={{ en: text.en, he: text.he }} />
       </p>
