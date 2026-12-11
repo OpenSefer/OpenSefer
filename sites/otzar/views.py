@@ -7,6 +7,8 @@
 # the Otzar package's own equivalent: same shape as upstream's
 # manifest, our name, and the icons/logo files this package shadows
 # under icons/library/ (see ../../LOGOS.md).
+from urllib.parse import quote
+
 from django.http import FileResponse, Http404, JsonResponse
 
 from sites.otzar import pdfs as otzar_pdfs
@@ -41,33 +43,26 @@ def _home_shelves(lang):
     records, so the page carries the category shelves only."""
     from sefaria.model import library
 
+    def leaves(entries):
+        for entry in entries:
+            if entry.get("title"):
+                yield entry
+            else:
+                yield from leaves(entry.get("contents") or [])
+
     shelves = []
-    for node in library.get_toc():
+    for node in library.get_toc_with_authors():
         books = []
-        for entry in node.get("contents") or []:
-            title = entry.get("title")
-            if not title:
-                continue
-            author = ""
-            try:
-                index = library.get_index(title)
-                author_objects = index.author_objects()
-                if author_objects:
-                    author = author_objects[0].get_primary_title(lang) or ""
-                if not author:
-                    authors = index.contents().get("authors") or []
-                    if authors:
-                        first = authors[0]
-                        if isinstance(first, dict):
-                            author = first.get(lang) or first.get("en") or first.get("he") or ""
-            except Exception:
-                author = ""
+        for entry in leaves(node.get("contents") or []):
+            title = entry["title"]
+            authors = entry.get("authors") or [{}]
+            author = authors[0].get(lang) or authors[0].get("en") or authors[0].get("he") or ""
             books.append(
                 {
                     "title": title,
                     "he_title": entry.get("heTitle") or "",
                     "author": author,
-                    "url": "/" + title.replace(" ", "_"),
+                    "url": "/" + quote(title.replace(" ", "_"), safe=""),
                 }
             )
         if books:

@@ -14,7 +14,7 @@ one, e.g. "The Maharal of Prague (R. Yehudah Loew)" or
 import re
 
 _HONORIFIC_RE = re.compile(
-    r"^(R\.\s|Rabbi\b|Rabbeinu\b|Rav\b|The (Maharal|Ramban|Ran|Netziv|Chafetz Chaim)\b)"
+    r"^(R\.\s|Rabbi\b|Rabb?(?:ei|e)nu\b|Rebbe?\b|Rav\b|The (Maharal|Ramban|Ran|Netziv|Chafetz Chaim)\b)"
     r"|\(R\.\s|\(the (Ramban|Ran|Netziv|Chafetz Chaim)\)",
     re.IGNORECASE)
 

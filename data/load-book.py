@@ -41,19 +41,10 @@ Index + per-chapter TextChunk saves):
     decided — in particular, if a "Part" level exists that the run
     did not choose.
 - The two versions (Hebrew source edition, our English) are written
-  per section as TextChunk saves, segment-aligned to the book.json
-  segment ids. Before writing, the title's existing version
-  documents are deleted wholesale, so a re-run is a clean REPLACE:
-  the pipeline's book.json is the source of truth and the database
-  is a published copy. This is the corrections path.
-- Search is updated for THIS TITLE ONLY: the old versions' ES
-  documents are deleted per segment ref
-  (sefaria.search.delete_text_by_ref_string — the wrapper
-  delete_version is unusable here: its Bavli branch indexes into
-  a "Bavli" category this library does not host), then the new
-  segments are indexed one by one (TextIndexer.index_ref, the
-  per-ref entry point) and the book doc is upserted
-  (sefaria.search.index_book_doc). No full reindex.
+  as complete, segment-aligned editions through the text tracker. A reload
+  preserves the old editions until both replacements have been saved.
+- Search upserts the book and its current segments before pruning stale
+  documents for this title. A retry reconciles the live index again.
 - Replace semantics for the Index itself: upstream's Index.save()
   refuses to create a second record with an existing title, so a
   reload loads the existing record, mutates its categories /
@@ -120,12 +111,13 @@ http://127.0.0.1:8000 and says so).
 """
 
 import argparse
-import glob
 import json
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from author_name_normalization import normalize_author_name  # noqa: E402
@@ -145,22 +137,42 @@ def load_json(path, what):
 
 def parse_english_files(patterns, base_dir):
     """Parse `### <segment-id>` headed text files -> {id: text}."""
-    out = {}
-    files = []
-    for pat in patterns:
-        files += sorted(glob.glob(os.path.join(base_dir, pat)))
+    out, files = {}, []
+    root = Path(base_dir).resolve()
+    if not isinstance(patterns, list):
+        raise ValueError("english_files must be a list of relative patterns")
+    for pattern in patterns:
+        if not isinstance(pattern, str) or Path(pattern).is_absolute() or ".." in Path(pattern).parts:
+            raise ValueError("English files must be inside the staging directory")
+        matches = sorted(root.glob(pattern))
+        if not matches:
+            raise ValueError(f"No English files matched {pattern!r}")
+        for path in matches:
+            if not path.resolve().is_relative_to(root) or not path.is_file():
+                raise ValueError(f"Invalid English file {pattern!r}")
+            if path not in files:
+                files.append(path)
+
+    def record(sid, lines):
+        if sid in out:
+            raise ValueError(f"Duplicate English segment id {sid!r}")
+        text = "\n".join(lines).strip()
+        if not sid or not text:
+            raise ValueError(f"Missing English segment id or text at {sid!r}")
+        out[sid] = text
+
     for path in files:
-        with open(path, encoding="utf-8") as f:
+        with path.open(encoding="utf-8") as f:
             cur_id, cur_lines = None, []
             for line in f:
                 if line.startswith("### "):
                     if cur_id is not None:
-                        out[cur_id] = "\n".join(cur_lines).strip()
+                        record(cur_id, cur_lines)
                     cur_id, cur_lines = line[4:].strip(), []
                 elif cur_id is not None:
                     cur_lines.append(line.rstrip("\n"))
             if cur_id is not None:
-                out[cur_id] = "\n".join(cur_lines).strip()
+                record(cur_id, cur_lines)
     return out, files
 
 
@@ -272,11 +284,14 @@ def build_plan(book, meta, meta_dir, structure=None):
         slugify(author["en"]) if author.get("en") else None)
 
     cats_in = meta.get("categories") or []
+    if not isinstance(cats_in, list):
+        errors.append("metadata: categories must be a list")
+        cats_in = []
     if not cats_in:
         errors.append("metadata: categories is required (non-empty list)")
     categories = []
     for c in cats_in:
-        path = [c] if isinstance(c, str) else list(c)
+        path = c if isinstance(c, list) else [c]
         if not path or not all(isinstance(p, str) and p for p in path):
             errors.append(f"metadata: bad category path {c!r}")
         else:
@@ -536,7 +551,11 @@ def build_plan(book, meta, meta_dir, structure=None):
                 "English text: segments do not all carry 'en', and "
                 "metadata names no english_files to read it from")
         else:
-            en_map, files = parse_english_files(patterns, meta_dir)
+            try:
+                en_map, files = parse_english_files(patterns, meta_dir)
+            except (OSError, ValueError) as e:
+                errors.append(str(e))
+                return plan, errors
             missing = [sid for sec in sections for sid, _, _ in
                        sec["segments"] if sid not in en_map]
             extra = [sid for sid in en_map if sid not in seen_ids]
@@ -559,6 +578,28 @@ def build_plan(book, meta, meta_dir, structure=None):
         plan["english_source_desc"] = "segment 'en' fields in book.json"
 
     return plan, errors
+
+
+def edition_chapter(plan, lang, sanitize):
+    """Build the complete Version.chapter, including depth-one named leaves."""
+    field = 1 if lang == "he" else 2
+    chapters = [sanitize([seg[field] for seg in sec["segments"]]) for sec in plan["sections"]]
+    if plan["depth"] == 2:
+        return chapters
+    if plan["schema_mode"] == "named":
+        grouped = {}
+        offset = 0
+        for node in plan["nodes"]:
+            parts = chapters[offset:offset + node["chapters"]]
+            grouped[node["key"]] = parts[0] if node["depth"] == 1 else parts
+            offset += node["chapters"]
+        return grouped
+    grouped = []
+    for section, chapter in zip(plan["sections"], chapters):
+        if section["suffix"].endswith(":1"):
+            grouped.append([])
+        grouped[-1].append(chapter)
+    return grouped
 
 
 def print_plan(plan, db_state=None):
@@ -695,39 +736,20 @@ def main():
         print("DRY RUN — plan only; nothing was written.")
         return 0
 
+    from elasticsearch.helpers import scan
+    from sefaria import tracker
+    from sefaria.model import Version
     from sefaria.search import (TextIndexer,
-                                delete_text_by_ref_string,
+                                es_client, get_search_categories, make_book_index_document, make_text_doc_id,
                                 get_new_and_current_index_names,
-                                index_book_doc)
+                                )
 
-    # ---- 1. clear this title's old ES documents, per segment ref
-    if old_index is not None:
-        pairs = {(d["versionTitle"], d["language"]) for d in
-                 mongo.texts.find({"title": title},
-                                  {"versionTitle": 1, "language": 1})}
-        # also the plan's own pairs — covers a re-run after an
-        # interrupted load already removed the version documents
-        pairs |= {(plan["hebrew"]["version_title"], "he"),
-                  (plan["english"]["version_title"], "en")}
-        ref_strs = {segment_ref(sec, i)
-                    for sec in plan["sections"]
-                    for i in range(1, len(sec["segments"]) + 1)}
-        try:
-            ref_strs |= {r.normal()
-                         for r in old_index.all_segment_refs()}
-        except Exception as e:
-            print(f"search: note — could not enumerate the old "
-                  f"index's refs ({e}); using the plan's refs")
-        for vtitle, lang in sorted(pairs):
-            fails = 0
-            for tref in sorted(ref_strs):
-                try:
-                    delete_text_by_ref_string(tref, vtitle, lang)
-                except Exception:
-                    fails += 1
-            print(f"search: cleared old ES docs for {vtitle!r} "
-                  f"({lang}) over {len(ref_strs)} refs"
-                  f"{f' — {fails} delete calls failed' if fails else ''}")
+    text_index = get_new_and_current_index_names("text")["alias"]
+    book_index = get_new_and_current_index_names("book")["alias"]
+    # Old deployments indexed the category path, but did not populate index_title.
+    paths = set()
+    if old_index:
+        paths.add("/".join([*get_search_categories(Ref(title), old_index.categories), title]))
 
     # ---- 2. categories
     for sub in cats_to_create:
@@ -757,12 +779,6 @@ def main():
         })
         author.save()
         print(f"author topic created: {plan['author_slug']}")
-
-    # ---- 4. replace the version documents wholesale
-    if n_old_versions:
-        mongo.texts.delete_many({"title": title})
-        print(f"texts: deleted {n_old_versions} old version "
-              f"document(s) for {title!r}")
 
     # ---- 5. the Index record: create, or mutate-and-save the
     # existing record (upstream refuses a second record per title)
@@ -800,17 +816,15 @@ def main():
         }
     # The pre-load schema's shape, for the named-mode shape-change
     # handling in step 5b (None when there is no existing index).
-    old_signature = None
-    if old_index is not None:
-        old_serialised = getattr(old_index.schema, "serialised",
-                                 None)
-        if isinstance(old_serialised, dict):
-            old_signature = schema_signature(old_serialised)
-    shape_changed = (schema_signature(schema) != old_signature)
-    # upstream stores an Index's categories as slash-joined paths
-    cat_paths = ["/".join(c) for c in plan["categories"]]
-    existing_index = Index().load({"title": title})
+    old_signature = schema_signature(old_index.schema) if old_index else None
+    shape_changed = old_index is not None and schema_signature(schema) != old_signature
+    cat_paths = plan["categories"][0]
+    existing_index = old_index
     if existing_index is not None:
+        # Alternate root titles may have been added by the site's link importer.
+        for alternate in existing_index.schema.get("titles", []):
+            if not alternate.get("primary") and alternate["text"] not in {t["text"] for t in book_titles}:
+                book_titles.append(alternate)
         existing_index.categories = cat_paths
         existing_index.authors = [plan["author_slug"]]
         existing_index.schema = schema
@@ -823,123 +837,60 @@ def main():
                "schema": schema}).save()
         print(f"index saved: {title!r}")
 
-    # ---- 5b. named-mode write preparation. Section saves walk
-    # each version's stored content tree by node key, so in named
-    # mode every node key must exist in the version's tree before
-    # the first section save lands: pre-create each version's
-    # content skeleton ({node key: []}) through the Version
-    # model. (The step-4 wholesale delete means the record is
-    # normally absent here and is created fresh with the
-    # skeleton; on a record that survived, the keys are merged
-    # in.) Separately, whenever the schema SHAPE changed across
-    # this reload (flat -> named, named -> flat, nodes renamed),
-    # the stored VersionState tree still has the old shape and
-    # its refresh() would walk it by the new keys and fail: the
-    # stale record is deleted through the model so the
-    # constructor rebuilds it from the new schema, before any
-    # section save; the post-save refresh in step 6 then fills
-    # in the real counts, as usual.
-    if plan["schema_mode"] == "named":
-        from sefaria.model import Version
-        skeleton = {node["key"]: [] for node in plan["nodes"]}
-        for lang, vplan in (("he", plan["hebrew"]),
-                            ("en", plan["english"])):
-            v = Version().load({
-                "title": title, "language": lang,
-                "versionTitle": vplan["version_title"]})
-            if v is None:
-                v = Version({"title": title, "language": lang,
-                             "versionTitle": vplan["version_title"],
-                             "versionSource": vplan["source"]})
-                v.chapter = dict(skeleton)
-            else:
-                ch = v.chapter or {}
-                for k, empty in skeleton.items():
-                    ch.setdefault(k, empty)
-                v.chapter = ch
-            v.save()
-            print(f"version skeleton ready: "
-                  f"{vplan['version_title']!r} ({lang})")
-    if shape_changed and old_index is not None:
-        stale = VersionState(title)
-        stale.delete()
-        VersionState(title)
-        print("version state rebuilt for the new schema shape")
+    # Each save replaces a whole Mongo document. Keep both current editions
+    # readable until their replacements exist, then retire superseded editions.
+    editions = [(lang, plan[key]) for lang, key in (("he", "hebrew"), ("en", "english"))]
+    wanted = {(lang, edition["version_title"]) for lang, edition in editions}
+    for lang, edition in editions:
+        doc = {"title": title, "language": lang, "versionTitle": edition["version_title"],
+               "versionSource": edition["source"], "isPrimary": lang == "he",
+               "chapter": edition_chapter(plan, lang, Version.sanitize_text)}
+        if edition.get("license"):
+            doc["license"] = edition["license"]
+        tracker.modify_version(int(os.environ.get("OTZAR_IMPORT_USER_ID", "0")), doc, patch=False, replace_chapter=True,
+                               recount=False, schema_changed=shape_changed, method="API", skip_links=True)
+    for version in library.get_index(title).versionSet():
+        if (version.language, version.versionTitle) not in wanted:
+            # The full reconciliation below handles ES even for a retired schema.
+            mongo.texts.delete_one({"_id": version._id})
 
-    # ---- 6. the two versions, per section
-    for sec in plan["sections"]:
-        ref = sec["ref"]
-        for lang, vplan, direction in (
-                ("he", plan["hebrew"], "rtl"),
-                ("en", plan["english"], "ltr")):
-            chunk = Ref(ref).text(direction=direction, lang=lang,
-                                  vtitle=vplan["version_title"])
-            chunk.text = [s[1] if lang == "he" else s[2]
-                          for s in sec["segments"]]
-            chunk.versionSource = vplan["source"]
-            chunk.save()
-        print(f"section {ref}: {len(sec['segments'])} segments "
-              f"saved (he + en)")
-
-    # ---- 6b. version-level licence: TextChunk.save() propagates
-    # versionSource to the Version record but NOT license (verified
-    # against the pin's text.py) — set it on the Version directly.
-    from sefaria.model import Version
-    for lang, vplan in (("he", plan["hebrew"]),
-                        ("en", plan["english"])):
-        if not vplan.get("license"):
-            continue
-        version = Version().load({
-            "title": title, "language": lang,
-            "versionTitle": vplan["version_title"]})
-        if version is None:
-            print(f"WARNING: no Version record found for "
-                  f"{vplan['version_title']!r} ({lang}) — licence "
-                  f"not set")
-            continue
-        version.license = vplan["license"]
-        version.save()
-        print(f"version licence set: {vplan['version_title']!r} "
-              f"({lang}) -> {vplan['license']!r}")
-
-    VersionState(title).refresh()
+    state = VersionState(title)
+    nodes = library.get_index(title).nodes
+    if shape_changed or (nodes.children and any(node.key not in state.content for node in nodes.children)):
+        state.content = nodes.create_content(lambda _: {})
+    state.refresh()
     library.rebuild_toc()
-    print("version state refreshed; toc rebuilt")
 
-    # ---- 7. search: book doc + this title's segments only
-    index_obj = Index().load({"title": title})
-    try:
-        index_book_doc(index_obj)
-        print("search: book doc indexed")
-    except Exception as e:
-        print(f"search: WARNING book doc indexing failed: {e}")
-    names = get_new_and_current_index_names("text") or {}
-    text_index = names.get("current")
-    if not text_index:
-        print("search: WARNING no current text index found — "
-              "segment indexing skipped")
+    # Upsert the current documents before removing stale ones. Read ES itself
+    # so a failed earlier pass can be retried even after a Mongo version rename.
+    index_obj = library.get_index(title)
+    search_ready = all(es_client.indices.exists_alias(name=alias) for alias in (text_index, book_index))
+    if not search_ready:
+        print("search: run the text and book index builds to initialize the search aliases for this library")
     else:
-        from sefaria.model import Version
-        n_indexed = 0
-        for lang, vplan in (("he", plan["hebrew"]),
-                            ("en", plan["english"])):
-            version = Version().load({
-                "title": title, "language": lang,
-                "versionTitle": vplan["version_title"]})
-            fam = getattr(version, "languageFamilyName", None)
-            primary = bool(getattr(version, "isPrimary", False))
+        book_doc = make_book_index_document(index_obj)
+        if not book_doc:
+            raise RuntimeError(f"Could not build the search document for {title!r}")
+        es_client.index(index=book_index, id=title, document=book_doc)
+        paths.add("/".join([*get_search_categories(Ref(title), index_obj.categories), title]))
+        current_ids = set()
+        for lang, edition in editions:
+            vtitle = edition["version_title"]
+            version = Version().load({"title": title, "language": lang, "versionTitle": vtitle})
             for sec in plan["sections"]:
                 for i in range(1, len(sec["segments"]) + 1):
                     oref = Ref(segment_ref(sec, i))
-                    TextIndexer.index_ref(text_index, oref,
-                                          vplan["version_title"],
-                                          lang, fam, primary)
-                    n_indexed += 1
-        print(f"search: indexed {n_indexed} segment docs into "
-              f"{text_index!r}")
+                    TextIndexer.index_ref(text_index, oref, vtitle, lang, version.languageFamilyName, version.isPrimary)
+                    current_ids.add(make_text_doc_id(oref.normal(), vtitle, lang))
+        es_client.indices.refresh(index=text_index)
+        query = {"bool": {"should": [{"term": {"index_title": title}}, {"terms": {"path": sorted(paths)}}]}}
+        for hit in scan(es_client, index=text_index, query={"query": query, "_source": False}):
+            if hit["_id"] not in current_ids:
+                es_client.options(ignore_status=404).delete(index=text_index, id=hit["_id"])
+        print(f"search: reconciled {len(current_ids)} segment documents for {title!r}")
 
     # ---- 8. verify through the API
-    ok = verify(plan)
+    ok = verify(plan) and search_ready
 
     # ---- 9. post-load structure assertion (straight from the
     # saved Index record, independent of the API layer)
@@ -983,23 +934,8 @@ def main():
 def verify(plan):
     import urllib.error
     title = plan["title_en"]
-    title_url = title.replace(" ", "_")
-    bases = [os.environ.get("OTZAR_VERIFY_BASE_URL",
-                            "https://otzar.rabbihecht.com"),
-             "http://127.0.0.1:8000"]
-    base = None
-    for b in bases:
-        try:
-            with urllib.request.urlopen(b + "/", timeout=10) as r:
-                r.read(1)
-            base = b
-            break
-        except Exception:
-            continue
-    if base is None:
-        print("verify: could not reach the site on any base URL — "
-              "verification skipped")
-        return False
+    title_url = urllib.parse.quote(title.replace(" ", "_"), safe="")
+    base = os.environ.get("OTZAR_VERIFY_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
     print(f"verify: against {base}")
 
     def get(path):
@@ -1021,7 +957,7 @@ def verify(plan):
         ok = False
     # segment counts on the first and last sections, both languages
     for sec in (plan["sections"][0], plan["sections"][-1]):
-        ref = sec["ref"].replace(" ", "_").replace(":", ".")
+        ref = urllib.parse.quote(sec["ref"].replace(" ", "_").replace(":", "."), safe="")
         try:
             data = get(f"/api/texts/{ref}?lang=bi")
             n_en = len(data.get("text") or [])

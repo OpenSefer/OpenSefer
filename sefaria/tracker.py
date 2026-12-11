@@ -131,19 +131,30 @@ def modify_bulk_text(user: int, version: model.Version, text_map: dict, vsource=
     return error_map
 
 
-def modify_version(user: int, version_dict: dict, patch=True, **kwargs):
+def modify_version(user: int, version_dict: dict, patch=True, *, replace_chapter=False, recount=True, schema_changed=False, **kwargs):
+    """A full replacement may defer recounting until all editions fit a new schema."""
 
     def modify_node(jagged_array_node):
         address = jagged_array_node.address()[1:]  # first element is the index name
         new_content = reduce(lambda x, y: x.get(y, {}), address, version_dict["chapter"])
-        if is_version_new:
+        if is_version_new or schema_changed:
             old_content = []
+        elif replace_chapter:
+            old_content = version.chapter
+            for key in address:
+                old_content = old_content.get(key, []) if isinstance(old_content, dict) else []
+            # A retry can see a new Index and an edition still in the old shape.
+            sample = old_content
+            for _ in range(jagged_array_node.depth):
+                sample = next((item for item in sample if item), "") if isinstance(sample, list) else None
+            if not isinstance(sample, str):
+                old_content = []
         else:
             old_content = reduce(lambda x, y: x.setdefault(y, {}), address, version.chapter) or []
         if (patch and new_content == {}) or old_content == new_content:
             return
         new_content = new_content or []
-        if not is_version_new:
+        if not is_version_new and not replace_chapter:
             if address:
                 reduce(lambda x, y: x[y], address[:-1], version.chapter)[address[-1]] = new_content
             else:
@@ -172,6 +183,8 @@ def modify_version(user: int, version_dict: dict, patch=True, **kwargs):
         is_version_new = True
         version = model.Version(version_dict)
     model.Ref(index_title).index_node.visit_content(modify_node)
+    if replace_chapter:
+        version.chapter = version_dict["chapter"]
     version.save()
 
     for change in changing_texts:
@@ -186,7 +199,8 @@ def modify_version(user: int, version_dict: dict, patch=True, **kwargs):
             str(version._id),
             **kwargs,
         )
-    count_segments(version.get_index())
+    if recount:
+        count_segments(version.get_index())
 
 
 def update_version_metadata(user: int, version: model.Version, updates: dict, **kwargs) -> model.Version:

@@ -408,18 +408,19 @@ class KnnSearch(View):
         # is unset or empty. Compare in constant time.
         auth = request.headers.get("Authorization", "")
         expected = getattr(settings, "SEMANTIC_SEARCH_API_TOKEN", "") or ""
-        token = auth[len("Bearer ") :] if auth.startswith("Bearer ") else ""
+        scheme, _, token = auth.partition(" ")
+        token = token.strip() if scheme.lower() == "bearer" else ""
         if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
             return jsonResponse({"error": "Unauthorized"}, status=401)
 
         body, err = _load_json_body(request)
         if err:
             return err
-        query = body.get("query", "").strip()
-        if not query:
+        query = body.get("query")
+        if not isinstance(query, str) or not query.strip():
             return jsonResponse({"error": "Missing or empty 'query'"}, status=400)
-
-        filters = body.get("filters") or None
+        query = query.strip()
+        filters = body.get("filters")
         if filters is not None and not isinstance(filters, dict):
             return jsonResponse({"error": "'filters' must be an object"}, status=400)
 

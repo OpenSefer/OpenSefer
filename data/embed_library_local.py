@@ -53,10 +53,12 @@ of every load (see its step 10; --no-embed skips).
 import argparse
 import hashlib
 import html
+import json
 import logging
 import os
 import re
 import sys
+from collections import Counter, defaultdict
 from datetime import datetime
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "sefaria.settings")
@@ -64,6 +66,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "sefaria.settings")
 import django
 
 django.setup()
+
+from django.db import transaction
 
 from sefaria.model import *  # noqa: F401,F403 (upstream pattern: Ref, VersionSet, library, ...)
 from sefaria.search import setup_logging
@@ -302,31 +306,42 @@ class Result:
 def process_index(index, embedder, chunk_store, vector_store, hash_store,
                   cached_hashes, result: Result, dry_run: bool):
     index_context = get_index_context(index)
-    section_refs = index.all_section_refs()
-    if not section_refs:
-        logger.info(f"No section refs for {index.title}, skipping")
-        return
-
+    editions = set()
+    index_chunks = ChunkMetadata.objects.filter(index_title=index.title,
+                                                chunking_scheme_id=DEFAULT_CHUNKING_SCHEME_ID)
     for version in VersionSet({"title": index.title}):
         lang, vtitle = version.language, version.versionTitle
         version_context = get_version_context(version)
         by_section = collect_segments_by_section(version)
         already_done = chunk_store.get_indexed_unit_refs(
             index.title, version_context["language"], vtitle)
-        current_units = set()
-
-        for section_ref in section_refs:
-            unit_normal = section_ref.normal()
-            segments = by_section.get(unit_normal, [])
-            if not segments:
-                continue
-            current_units.add(unit_normal)
-            unit_text = "\n".join(t for _r, t in segments)
-            unit_hash = hash_section_text(unit_normal, unit_text)
+        editions.add((version_context["language"], vtitle))
+        edition_chunks = index_chunks.filter(language=version_context["language"], version_title=vtitle)
+        legacy_refs = None
+        for unit_normal, segments in by_section.items():
+            # Segment addresses are part of a search result. Identical text can
+            # move to a different address when a sparse section is rearranged.
+            unit_hash = hash_section_text(unit_normal, json.dumps(segments, ensure_ascii=False))
             hash_key = (unit_normal, vtitle, lang)
-            if unit_normal in already_done and cached_hashes.get(hash_key) == unit_hash:
-                result.units_skipped += 1
-                continue
+            if unit_normal in already_done:
+                stored_hash = cached_hashes.get(hash_key)
+                if stored_hash == unit_hash:
+                    result.units_skipped += 1
+                    continue
+                # Migrate pre-address hashes without paying for new embeddings
+                # when the stored chunks already point to the correct segments.
+                if stored_hash == hash_section_text(unit_normal, "\n".join(t for _, t in segments)):
+                    if legacy_refs is None:
+                        legacy_refs = defaultdict(Counter)
+                        for ref, metadata in edition_chunks.values_list("chunked_from_ref", "chunker_metadata"):
+                            legacy_refs[ref][tuple(metadata.get("source_segment_refs") or [])] += 1
+                    expected = Counter(tuple(refs) for refs, _, _ in chunk_segments(segments))
+                    if legacy_refs[unit_normal] == expected:
+                        if not dry_run:
+                            hash_store.upsert([SectionTextHash(section_ref=unit_normal, version_title=vtitle,
+                                                               language=lang, section_text_hash=unit_hash)])
+                        result.units_skipped += 1
+                        continue
             if dry_run:
                 n = len(chunk_segments(segments))
                 logger.info(f"DRY RUN would embed {unit_normal} "
@@ -383,23 +398,18 @@ def process_index(index, embedder, chunk_store, vector_store, hash_store,
                         },
                     ), text, embedding))
 
-                # Changed unit: drop its old chunks first (vectors
-                # cascade), then upsert the new set; the hash row is
-                # written last, only after both upserts succeed.
-                ChunkMetadata.objects.filter(
-                    index_title=index.title, version_title=vtitle,
-                    language=version_context["language"],
-                    chunked_from_ref=unit_normal).delete()
-                chunk_store.upsert([b[0] for b in built])
-                vector_store.upsert([
-                    Vector(chunk_metadata=b[0],
-                           embedding_model_id=DEFAULT_EMBEDDING_MODEL_ID,
-                           text=b[1], embedding=b[2])
-                    for b in built
-                ])
-                hash_store.upsert([SectionTextHash(
-                    section_ref=unit_normal, version_title=vtitle,
-                    language=lang, section_text_hash=unit_hash)])
+                with transaction.atomic(using="vector_db"):
+                    edition_chunks.filter(chunked_from_ref=unit_normal).delete()
+                    chunk_store.upsert([b[0] for b in built])
+                    vector_store.upsert([
+                        Vector(chunk_metadata=b[0],
+                               embedding_model_id=DEFAULT_EMBEDDING_MODEL_ID,
+                               text=b[1], embedding=b[2])
+                        for b in built
+                    ])
+                    hash_store.upsert([SectionTextHash(
+                        section_ref=unit_normal, version_title=vtitle,
+                        language=lang, section_text_hash=unit_hash)])
                 cached_hashes[hash_key] = unit_hash
                 result.units_embedded += 1
                 result.chunks_written += len(built)
@@ -408,22 +418,29 @@ def process_index(index, embedder, chunk_store, vector_store, hash_store,
 
         # Prune units that no longer exist for this version.
         if not dry_run:
-            existing_units = set(ChunkMetadata.objects.filter(
-                index_title=index.title, version_title=vtitle,
-                language=version_context["language"],
-            ).values_list("chunked_from_ref", flat=True).distinct())
-            stale = existing_units - current_units
+            existing_units = set(edition_chunks.values_list("chunked_from_ref", flat=True).distinct())
+            stale = existing_units - by_section.keys()
             if stale:
-                ChunkMetadata.objects.filter(
-                    index_title=index.title, version_title=vtitle,
-                    language=version_context["language"],
-                    chunked_from_ref__in=list(stale)).delete()
-                SectionTextHash.objects.filter(
-                    section_ref__in=list(stale), version_title=vtitle,
-                    language=lang).delete()
+                with transaction.atomic(using="vector_db"):
+                    edition_chunks.filter(chunked_from_ref__in=stale).delete()
+                    SectionTextHash.objects.filter(section_ref__in=stale, version_title=vtitle,
+                                                   language=lang).delete()
                 result.units_pruned += len(stale)
                 logger.info(f"Pruned {len(stale)} stale unit(s) for "
                             f"{index.title} ({lang}/{vtitle})")
+
+    if not dry_run:
+        # Renamed and removed versions never appear in the version walk above.
+        for language, vtitle in set(index_chunks.values_list("language", "version_title").distinct()) - editions:
+            removed = index_chunks.filter(language=language, version_title=vtitle)
+            with transaction.atomic(using="vector_db"):
+                refs = set(removed.values_list("chunked_from_ref", flat=True))
+                removed.delete()
+                # Hashes use Version.language (a storage bucket), while chunks
+                # use actualLanguage. A hash alone is never a completion marker.
+                if not any(title == vtitle for _, title in editions):
+                    SectionTextHash.objects.filter(section_ref__in=refs, version_title=vtitle).delete()
+            result.units_pruned += len(refs)
 
 
 def main():

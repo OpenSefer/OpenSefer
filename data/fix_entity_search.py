@@ -56,7 +56,9 @@ def main():
 
     from django_topics.models import TopicPool
     from sefaria.model.topic import AuthorTopicSet
-    from sefaria.search import index_entities, library_topic_slugs
+    from sefaria.model import library
+    from sefaria.search import (es_client, get_new_and_current_index_names, get_searchable_toc_categories,
+                                index_entities, library_topic_slugs)
     from sefaria.system.database import db as mongo
 
     # ---- 1. the `library` TopicPool, created if absent.
@@ -97,17 +99,19 @@ def main():
     print("indexing: done")
 
     # ---- 4. verify the counts the run leaves behind.
-    n_topic = len(library_topic_slugs())
-    n_book = mongo.index.count_documents({})
-    per_category = {}
-    for doc in mongo.index.find({}, {"categories": 1}):
-        for path in doc.get("categories") or []:
-            per_category[path] = per_category.get(path, 0) + 1
-    n_category = sum(1 for n in per_category.values() if n >= 2)
-    print(f"verify: topic = {n_topic} (pooled authors)")
-    print(f"verify: book = {n_book} (Index records)")
-    print(f"verify: category = {n_category} (categories holding "
-          f">= 2 books)")
+    expected = {
+        "topic": len(library_topic_slugs()),
+        "book": mongo.index.count_documents({}),
+        "category": len(get_searchable_toc_categories(library.get_toc_tree().get_root())),
+    }
+    complete = True
+    for entity, want in expected.items():
+        current = get_new_and_current_index_names(entity)["current"]
+        got = es_client.count(index=current)["count"]
+        print(f"verify: {entity} index {current!r} contains {got} documents, expected {want}")
+        complete = complete and got == want
+    if not complete:
+        return 1
     print("FIX ENTITY SEARCH COMPLETE")
     return 0
 

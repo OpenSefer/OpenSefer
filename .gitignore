@@ -186,6 +186,8 @@ scripts/debug_cache/
 
 # OpenSefer deployment secrets (PNSFR-9): env files never enter git
 .env.*
+*.env
+!*.example.env
 deploy/.env*
 !.env.example
 !deploy/es-plugins/*.zip

@@ -28,6 +28,10 @@ def semantic_embedder_backend() -> str:
     return backend or os.environ.get("SEMANTIC_EMBEDDER_BACKEND", "gemini")
 
 
+def embedding_dimensions() -> int:
+    return _LOCAL_DIM if semantic_embedder_backend() == "local" else _DIM
+
+
 def _local_embedder_url() -> str:
     try:
         from django.conf import settings
@@ -149,15 +153,20 @@ class LocalEmbedder:
             raise EmbeddingError(
                 f"Local embedder failed: {response.status_code} {response.text[:200]}"
             )
-        embeddings = (response.json() or {}).get("embeddings")
-        if embeddings is None or len(embeddings) != len(texts):
-            raise EmbeddingError("Local embedder returned a malformed response")
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise EmbeddingError("Local embedder returned invalid JSON") from exc
+        if not isinstance(payload, dict) or payload.get("model") != _LOCAL_MODEL:
+            raise EmbeddingError(f"Expected local embedding model {_LOCAL_MODEL}")
+        embeddings = payload.get("embeddings")
+        if not isinstance(embeddings, list) or len(embeddings) != len(texts):
+            raise EmbeddingError("Local embedder returned the wrong number of embeddings")
         for vector in embeddings:
-            if len(vector) != _LOCAL_DIM:
-                raise EmbeddingError(
-                    f"Local embedder returned dim {len(vector)}, expected {_LOCAL_DIM} "
-                    f"({_LOCAL_MODEL}); the pgvector schema is built for {_LOCAL_DIM}"
-                )
+            if not isinstance(vector, list) or len(vector) != _LOCAL_DIM:
+                raise EmbeddingError(f"Expected a {_LOCAL_DIM}-dimensional embedding")
+            if not all(type(v) in (float, int) and -1.001 <= v <= 1.001 for v in vector) or not any(vector):
+                raise EmbeddingError("Expected finite, normalized local embedding values")
         # The service already L2-normalizes; re-normalizing is idempotent
         # and keeps the upstream invariant local to this module.
         return [l2_normalize_vector(v) for v in embeddings]

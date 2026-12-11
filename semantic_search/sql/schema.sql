@@ -28,6 +28,22 @@
 -- interrupted can leave an INVALID index behind; drop it and re-run if so:
 --   SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
 
+-- The OpenSefer deployment passes -v otzar_local=on. Existing Gemini
+-- installations retain the upstream dimensions and model identity by default.
+\if :{?otzar_local}
+\else
+  \set otzar_local off
+\endif
+\if :otzar_local
+  \set dimensions 1024
+  \set model 'BAAI/bge-m3 via the Otzar local embedder service (deploy/embedder), 1024 dimensions, L2-normalized - Otzar local patch (Addendum 64) replaces upstream gemini-embedding-001'
+  \set scheme 'Otzar section chunker (data/embed_library_local.py): segment-boundary chunks of at most ~1200 chars, oversized segments hard-split - Otzar local patch (Addendum 64); patot is Sefaria-internal and not in the OSS image'
+\else
+  \set dimensions 1536
+  \set model 'gemini-embedding-001, 1536 dimensions, L2-normalized, task types RETRIEVAL_DOCUMENT/RETRIEVAL_QUERY'
+  \set scheme 'patot PatotChunker, default ChunkerConfig (semantic boundary detection, 3-pass with hard-max token split fallback)'
+\endif
+
 CREATE EXTENSION IF NOT EXISTS vector;
 
 -- ---------------------------------------------------------------------------
@@ -45,11 +61,11 @@ CREATE TABLE IF NOT EXISTS embedding_models (
 );
 
 INSERT INTO chunking_schemes (id, description) VALUES
-    (1, 'Otzar section chunker (data/embed_library_local.py): segment-boundary chunks of at most ~1200 chars, oversized segments hard-split - Otzar local patch (Addendum 64); patot is Sefaria-internal and not in the OSS image')
+    (1, :'scheme')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO embedding_models (id, description) VALUES
-    (1, 'BAAI/bge-m3 via the Otzar local embedder service (deploy/embedder), 1024 dimensions, L2-normalized - Otzar local patch (Addendum 64) replaces upstream gemini-embedding-001')
+    (1, :'model')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -103,13 +119,23 @@ CREATE TABLE IF NOT EXISTS vectors (
     chunk_metadata_id   bigint NOT NULL REFERENCES chunk_metadata(id) ON DELETE CASCADE,
     embedding_model_id  smallint NOT NULL REFERENCES embedding_models(id),
     text                text NOT NULL,
-    embedding           vector(1024) NOT NULL,  -- Otzar local patch (Addendum 64): bge-m3 dimension
+    embedding           vector(:dimensions) NOT NULL,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
     UNIQUE (chunk_metadata_id, embedding_model_id)
 );
 
 -- ---------------------------------------------------------------------------
+-- IF NOT EXISTS cannot convert an already populated database to a new model.
+SET opensefer.expected_embedding_dim = :'dimensions';
+DO $$
+BEGIN
+    IF (SELECT atttypmod FROM pg_attribute WHERE attrelid = 'vectors'::regclass AND attname = 'embedding')
+            IS DISTINCT FROM current_setting('opensefer.expected_embedding_dim')::integer THEN
+        RAISE EXCEPTION 'Existing vectors have incompatible dimensions. Use the database for this embedding model.';
+    END IF;
+END $$;
+
 -- Indexes
 --
 -- chunk_metadata: the UNIQUE constraint above already creates a btree on

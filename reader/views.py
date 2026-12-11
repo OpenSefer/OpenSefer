@@ -368,12 +368,8 @@ def chatbot_access_props(request, profile):
     `profile` is the logged-in user's UserProfile, or None when logged out.
     """
     props = {"chatbot_user_token": None, "chatbot_enabled": False}
-    # OpenSefer divergence (PNSFR-9, decision D1): the Library
-    # Assistant is out of this fork, so it is never enabled and no
-    # chatbot user token is minted, for logged-in or anonymous
-    # visitors. The upstream branches below stay for merge
-    # visibility but are unreachable while this return stands.
-    return props
+    if not SITE_SETTINGS.get("LIBRARY_ASSISTANT_ENABLED", True):
+        return props
     if request.user.is_authenticated:
         if library_assistant.is_enabled(profile):
             props["chatbot_user_token"] = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
@@ -497,24 +493,25 @@ def base_props(request):
         }
     )
 
-    chatbot_version = requested_chatbot_version(request)
-
-    # Chatbot props (passed through base_props for ReaderApp)
-    chatbot_data = {
-        "chatbot_api_base_url": CHATBOT_API_BASE_URL,
-        "chatbot_version": chatbot_version,
-        # The Library Assistant previews this design-system version too (its design-system-preview attribute).
-        "design_system_preview": design_system_preview(request),
-        "chatbot_max_input_chars": remoteConfigCache.get(CHATBOT_MAX_INPUT_CHARS, default=10000),
-        "chatbot_max_prompts": remoteConfigCache.get(CHATBOT_MAX_PROMPTS, default=100),
-        "chatbot_promo_learn_more_urls": remoteConfigCache.get(CHATBOT_PROMO_LEARN_MORE_URLS, default=None),
-        "chatbot_promo_maybe_later_json": remoteConfigCache.get(CHATBOT_PROMO_MAYBE_LATER_JSON, default=None),
-        "chatbot_origin": f"sefaria-{os.getenv('SENTRY_ENVIRONMENT', 'local')}",
-        "chatbot_promo_session_length_seconds": remoteConfigCache.get(
-            CHATBOT_PROMO_SESSION_LENGTH_SECONDS, default=30 * 60
-        ),
-        "show_join_chatbot_banner": remoteConfigCache.get(SHOW_JOIN_CHATBOT_BANNER, default=False),
-    }
+    if SITE_SETTINGS.get("LIBRARY_ASSISTANT_ENABLED", True):
+        # Chatbot props (passed through base_props for ReaderApp)
+        chatbot_data = {
+            "chatbot_api_base_url": CHATBOT_API_BASE_URL,
+            "chatbot_version": requested_chatbot_version(request),
+            # The Library Assistant previews this design-system version too (its design-system-preview attribute).
+            "design_system_preview": design_system_preview(request),
+            "chatbot_max_input_chars": remoteConfigCache.get(CHATBOT_MAX_INPUT_CHARS, default=10000),
+            "chatbot_max_prompts": remoteConfigCache.get(CHATBOT_MAX_PROMPTS, default=100),
+            "chatbot_promo_learn_more_urls": remoteConfigCache.get(CHATBOT_PROMO_LEARN_MORE_URLS, default=None),
+            "chatbot_promo_maybe_later_json": remoteConfigCache.get(CHATBOT_PROMO_MAYBE_LATER_JSON, default=None),
+            "chatbot_origin": f"sefaria-{os.getenv('SENTRY_ENVIRONMENT', 'local')}",
+            "chatbot_promo_session_length_seconds": remoteConfigCache.get(
+                CHATBOT_PROMO_SESSION_LENGTH_SECONDS, default=30 * 60
+            ),
+            "show_join_chatbot_banner": remoteConfigCache.get(SHOW_JOIN_CHATBOT_BANNER, default=False),
+        }
+    else:
+        chatbot_data = {"design_system_preview": design_system_preview(request), "show_join_chatbot_banner": False}
     chatbot_data.update(chatbot_access_props(request, profile if request.user.is_authenticated else None))
     user_data.update(chatbot_data)
     user_data.update(
@@ -5314,7 +5311,7 @@ def _account_settings_props(request, profile):
         "textualCustom": profile.settings.get("textual_custom"),
         # The toggle must render the *effective* value: a user who is on through the
         # legacy rule has no setting key yet, and must still see "On".
-        "libraryAssistantEnabled": library_assistant.is_enabled(profile),
+        "libraryAssistantEnabled": SITE_SETTINGS.get("LIBRARY_ASSISTANT_ENABLED", True) and library_assistant.is_enabled(profile),
         # TEMPORARY (goes with the experiments framework): only gates the parked
         # Experiments toggle.
         "experimentsAvailable": user_has_experiments(request.user),

@@ -63,11 +63,11 @@ upstream files with OpenSefer artwork. The masters live in
 | `static/img/library-logo-english.svg`, `static/img/library-logo-hebrew.svg` | Replaced with the OpenSefer lockup. The Hebrew file serves the same Latin lockup: no Hebrew wordmark art exists (known gap, section 6). | 4, commit `4679fb008` |
 | `static/img/logo.svg`, `static/img/logo-hebrew.png` | Replaced with the OpenSefer lockup (account dropdown). Same Latin-lockup gap for Hebrew. | 4 |
 | `static/icons/library/favicon.ico`, `favicon.png`, `favicon.svg`, `apple-touch-icon.png`, `library-192.png`, `library-512.png`, `library-maskable.png` | Replaced with OpenSefer art. | 4 |
-| `static/img/library-logo-english.png`, `library-logo-english-white.png`, `library-logo-hebrew.png`, `library-logo-hebrew-white.png` | Replaced with OpenSefer art in the transparent treatment `LOGOS.md` specifies. New coverage: the layer could not reach these. `build-logos.py` does not emit them; they were derived from the same masters with the same functions. | 4 |
+| `static/img/library-logo-english.png`, `library-logo-english-white.png`, `library-logo-hebrew.png`, `library-logo-hebrew-white.png` | Replaced with OpenSefer art in the transparent treatment `LOGOS.md` specifies. New coverage: the layer could not reach these. `build-logos.py` emits both sizes and white variants from the same masters. | 4 |
 
 Verified 2026-12-09: the 11 files that exist in the layer
 (`sites/otzar/static/` copies) are byte-identical to the layer
-files (SHA-256). The 4 social images have no layer copy to compare
+files (SHA-256). The four social images have no layer copy to compare
 against; they come from the same masters. The 2 tablet-header
 files (`static/otzar/logos/otzar-mark.png`,
 `static/otzar/logos/otzar-lockup.png`) are byte-identical to the
@@ -446,3 +446,12 @@ Not verified (needs a live instance):
 - A dry-run `load-book.py` on a staged book.
 - The `fix_entity_search.py` first live run (section 6, flag 3).
 - The `otzar_ingest.py` step 4 script (section 6, flag 4).
+
+
+## PNSFR-9 review fixes
+
+The OpenSefer loader uses the text tracker to write complete editions and defer the recount across a schema change. Search documents carry the index title for scoped cleanup. The local embedding job and census share section identities and check coverage for the selected model. The SQL schema selects the embedding dimension at provisioning time. See the schema command in RUNBOOK.md §5.1.
+
+The OpenSefer site setting disables assistant tokens, scripts and banners before looking up user preferences. The home shelves use the cached author-enriched TOC, including nested categories. The sidebar honors its module title setting, and the mobile and desktop menus share the document's display mode.
+
+The web dependencies pin NumPy 1.26.4 for the pinned text parser’s binary compatibility with Thinc.

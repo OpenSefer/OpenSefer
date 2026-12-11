@@ -17,6 +17,7 @@
 # which starves the stock library page's learning-schedules sidebar.
 SITE_SETTINGS = {
     "TORAH_SPECIFIC": True,
+    "LIBRARY_ASSISTANT_ENABLED": False,
     "SITE_NAME": {"en": "OpenSefer", "he": "OpenSefer"},
     "LIBRARY_NAME": {
         "en": "OpenSefer",

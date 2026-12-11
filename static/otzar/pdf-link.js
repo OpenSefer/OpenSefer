@@ -38,7 +38,7 @@
   function lookup() {
     var t = currentTitle();
     if (!t || !map) return null;
-    if (map[t]) return map[t];
+    if (Object.prototype.hasOwnProperty.call(map, t)) return map[t];
     // A work loaded as several indexes ("Haamek Davar on Genesis",
     // "... on Exodus") shares one edition PDF under its base title.
     for (var k in map) {

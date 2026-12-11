@@ -92,6 +92,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -114,13 +115,36 @@ def load_site_config(workspace: Path) -> dict:
             f"no site.json in {workspace} — the automation does not "
             "guess a book's site metadata or shape; add a site.json "
             "(see data/automation/README.md)")
+    if cfg_path.is_symlink():
+        raise ConvertError("site.json must be a regular workspace file")
     try:
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise ConvertError(f"site.json is not valid JSON: {e}")
+    if not isinstance(cfg, dict):
+        raise ConvertError("site.json must be an object")
     for key in ("slug", "shape", "title", "metadata"):
         if key not in cfg:
             raise ConvertError(f"site.json: missing required key {key!r}")
+    for value in (cfg["slug"], staged_as(cfg)):
+        if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", value):
+            raise ConvertError("slug and staged_as must each be a single directory name")
+    for field in ("metadata", "title", "shape_options"):
+        if not isinstance(cfg.get(field, {}), dict):
+            raise ConvertError(f"site.json: {field} must be an object")
+    if not isinstance(cfg["shape"], str):
+        raise ConvertError("site.json: shape must be a string")
+    for key in ("author", "hebrew"):
+        if not isinstance(cfg["metadata"].get(key), dict):
+            raise ConvertError(f"site.json: metadata.{key} must be an object")
+    options = opts(cfg)
+    patterns = options.get("english_files", [])
+    if not isinstance(patterns, list):
+        raise ConvertError("english_files must be a list of patterns")
+    for value in [*(options[k] for k in ("book_json", "en_json", "batches_dir", "batches_index",
+                                         "tools_dir", "parser_dir") if k in options), *patterns]:
+        if not isinstance(value, str) or Path(value).is_absolute() or ".." in Path(value).parts:
+            raise ConvertError("book input paths must be relative to the workspace")
     if not cfg["title"].get("en") or not cfg["title"].get("he"):
         raise ConvertError("site.json: title.en and title.he are required")
     meta = cfg["metadata"]
@@ -437,24 +461,12 @@ def convert_schema3(workspace: Path, cfg, out_dir: Path, report,
                 "schema3: english files share basenames — cannot "
                 "stage them flat into en/")
         extra = [(p, f"en/{os.path.basename(p)}") for p in matched]
-        english_files = ["en/" + n for n in names] \
-            if o.get("english_files_exact") else \
-            [f"en/{_common_glob(names)}"]
+        english_files = [f"en/{glob.escape(name)}" for name in names]
     report["declared_not_loaded"] = o.get("apparatus_not_loaded") or []
     for d in report["declared_not_loaded"]:
         add_drop(report, d["what"], d["why"])
     return finish(cfg, book, out_dir, report,
                   english_files=english_files, extra_files=extra)
-
-
-def _common_glob(names):
-    """en file names T001.txt... -> T*.txt; else the first name."""
-    if all(re.fullmatch(r"T\d+\.txt", n) for n in names):
-        return "T*.txt"
-    return names[0]
-
-
-# ---------------------------------------------------------------- flat-items
 
 
 _KEPT_MARKERS = re.compile(r"\{\{(.*?)\}\}", re.S)
@@ -989,6 +1001,10 @@ def convert(workspace: Path, out_dir: Path, source_ref: str = ""):
     # Build in a temp dir beside the target; move into place only on
     # success, so a failed conversion never leaves half staging.
     out_dir = Path(out_dir)
+    source, destination = workspace.resolve(), out_dir.resolve()
+    if (source.is_relative_to(destination) or destination.is_relative_to(source)
+            or out_dir.is_symlink() or (out_dir.exists() and not (out_dir / "book.json").is_file())):
+        raise ConvertError(f"expected a separate book staging directory: {out_dir}")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".stage-tmp-",
                                 dir=str(out_dir.parent)))
@@ -1000,6 +1016,40 @@ def convert(workspace: Path, out_dir: Path, source_ref: str = ""):
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
+    report["staged_dir"] = str(out_dir)
+    return report
+
+
+def convert_isolated(workspace: Path, out_dir: Path, source_ref: str):
+    """Run the translation workspace's book-specific parsers without host access."""
+    if out_dir.name == "links-pilot" or out_dir.is_symlink() or (out_dir.exists() and not (out_dir / "book.json").is_file()):
+        raise ConvertError(f"refusing to replace a non-book directory: {out_dir}")
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".convert-", dir=out_dir.parent) as tmp:
+        cmd = ["docker", "run", "--rm", "--network=none", "--read-only", "--cap-drop=ALL",
+               "--security-opt=no-new-privileges", "--user", f"{os.getuid()}:{os.getgid()}",
+               "-v", f"{Path(__file__).resolve().parent}:/tool:ro",
+               "-v", f"{workspace.resolve()}:/source:ro", "-v", f"{tmp}:/stage",
+               "python:3.12-slim-bookworm", "python", "-IB", "/tool/stage_book.py",
+               "--workspace", "/source", "--out", "/stage/book", "--source-ref", source_ref]
+        run = subprocess.run(cmd, capture_output=True, text=True)
+        if run.returncode:
+            raise ConvertError((run.stdout + run.stderr).strip()[-1200:])
+        report = json.loads(run.stdout.strip().splitlines()[-1])
+        staged = Path(tmp) / "book"
+        if not staged.is_dir() or staged.is_symlink() or any(
+            item.is_symlink() or not (item.is_dir() or item.is_file()) for item in staged.rglob("*")
+        ):
+            raise ConvertError("invalid staging output")
+        previous = Path(tmp) / "previous"
+        if out_dir.exists():
+            out_dir.rename(previous)
+        try:
+            staged.rename(out_dir)
+        except OSError:
+            if previous.exists():
+                previous.rename(out_dir)
+            raise
     report["staged_dir"] = str(out_dir)
     return report
 

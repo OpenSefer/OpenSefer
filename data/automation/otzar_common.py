@@ -1,13 +1,7 @@
 """Shared machinery for the OpenSefer VPS automations
 (Spec A ingest poller + Spec B embedding sweep).
 
-Everything site-touching runs in ONE-OFF containers from the web
-image on the compose network — never `docker exec` into the running
-web container (a sibling deploy restarting that container kills an
-in-flight load with SIGKILL; Addendum 48 proved this twice) — with
-the deployment's own mounts: the upstream checkout at /app and the
-data dir at /app/otzar-data (read-only), plus this automation dir at
-/app/otzar-automation (read-only).
+Jobs run as one-off web services in the deployment's Compose project.
 
 Coordination (Spec B.3): ONE file lock,
 ~/sefaria-otzar/automation/embed.lock, shared by both automations.
@@ -23,28 +17,20 @@ import fcntl
 import json
 import os
 import subprocess
-import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(os.environ.get("OTZAR_ROOT", "/home/ike/sefaria-otzar"))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+COMPOSE_FILE = REPO_ROOT / "deploy" / "docker-compose.otzar.yml"
+ROOT = Path(os.environ.get("OTZAR_ROOT", Path.home() / "sefaria-otzar"))
 AUTO_DIR = Path(os.environ.get("OTZAR_AUTOMATION_DIR",
                                str(ROOT / "automation")))
-DATA_DIR = ROOT / "data"
+DATA_DIR = (COMPOSE_FILE.parent / os.environ.get("OTZAR_DATA_DIR", "../../otzar-data")).resolve()
 LOCK_PATH = AUTO_DIR / "embed.lock"
 STATE_DIR = AUTO_DIR / "state"
 LOG_DIR = AUTO_DIR / "logs"
 EMBED_PASS_LOG = ROOT / "embed-full.log"
-
-COMPOSE_NETWORK = "sefaria-otzar_default"
-WEB_IMAGE = "sefaria-otzar-web"
-WEB_ENV_FILE = DATA_DIR / ".webenv-pbfix"
-# The semantic-search credentials (pgvector) live in this
-# operator file (Addendum 64; mode 600, never committed). It is
-# passed to docker as an env FILE — its contents are never read
-# by the automation.
-SEMANTIC_ENV_FILE = ROOT / ".otzar-semantic.env"
-
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -152,55 +138,23 @@ def load_in_progress():
     return bool(pids), pids
 
 
-def web_container_name():
-    """The running web service's container name, or None. Loads run
-    sharing its network namespace, so the loader's own verification
-    reaches the site at http://127.0.0.1:8000 — the pattern the
-    successful Nov 12 loads used (Addendum 68); the compose name
-    `web` is rejected by ALLOWED_HOSTS and the public name sits
-    behind the Cloudflare Access wall."""
-    out = subprocess.run(
-        ["docker", "ps", "--filter", "name=sefaria-otzar-web-1",
-         "--format", "{{.Names}}"], capture_output=True, text=True)
-    names = [n for n in out.stdout.splitlines() if n.strip()]
-    return names[0] if names else None
-
-
 def run_container(argv, *, name, timeout=None, env_extra=None):
-    """Run a one-off container in the sanctioned pattern; returns
-    (returncode, combined_output). argv is the in-container command;
-    paths inside the container use /app, /app/otzar-data,
-    /app/otzar-automation."""
-    subprocess.run(["docker", "rm", "-f", name],
-                   capture_output=True, text=True)
-    web = web_container_name()
-    if web:
-        network = ["--network", f"container:{web}"]
-        verify_base = "http://127.0.0.1:8000"
-    else:
-        network = ["--network", COMPOSE_NETWORK]
-        verify_base = "http://web:8000"
-    cmd = ["docker", "run", "--rm", "--name", name,
-           *network,
-           "-v", f"{ROOT}/Sefaria-Project:/app",
-           "-v", f"{DATA_DIR}:/app/otzar-data:ro",
-           "-v", f"{AUTO_DIR}:/app/otzar-automation:ro",
-           "-w", "/app",
-           "--env-file", str(WEB_ENV_FILE),
-           *(["--env-file", str(SEMANTIC_ENV_FILE)]
-             if SEMANTIC_ENV_FILE.is_file() else []),
-           "-e", "DJANGO_SETTINGS_MODULE=sefaria.settings",
-           "-e", "PYTHONPATH=/app",
-           "-e", f"OTZAR_VERIFY_BASE_URL={verify_base}"]
-    for k, v in (env_extra or {}).items():
-        cmd += ["-e", f"{k}={v}"]
-    cmd += [WEB_IMAGE] + list(argv)
+    """Use the deployed web image, settings, mounts and network."""
+    job_name = f"{name}-{uuid.uuid4().hex[:12]}"
+    cmd = ["docker", "compose", "-f", str(COMPOSE_FILE), "run",
+           "--rm", "--no-deps", "-T", "--name", job_name,
+           "-e", "DJANGO_SETTINGS_MODULE=sefaria.settings", "-e", "PYTHONPATH=/app",
+           "-e", "OTZAR_VERIFY_BASE_URL=http://web:8000"]
+    for key, value in (env_extra or {}).items():
+        cmd.extend(["-e", f"{key}={value}"])
+    cmd.extend(["web", *argv])
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True,
                               timeout=timeout)
         return proc.returncode, (proc.stdout or "") + \
             (proc.stderr or "")
     except subprocess.TimeoutExpired as e:
+        subprocess.run(["docker", "rm", "-f", job_name], capture_output=True)
         out = (e.stdout or b"").decode(errors="replace") \
             if isinstance(e.stdout, bytes) else (e.stdout or "")
         return 124, out + f"\nTIMEOUT after {timeout}s"
