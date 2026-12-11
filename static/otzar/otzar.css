@@ -4372,3 +4372,108 @@ body::before {
   font-size: 18.5px !important;
   line-height: 1.62 !important;
 }
+
+/* ================================================================
+   Dedication plaque: engraved brass plate.
+   .dedication renders on the texts page (readerNavMenu), book
+   page, and topic page. One plaque treatment for all contexts;
+   only outer margins differ per context (upstream rules keep
+   those). Light: brushed brass, dark engraved lettering.
+   Dark: deep bronze, pale engraved lettering, no glare. */
+.dedication {
+  position: relative;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 24px 38px 22px;
+  text-align: center;
+  color: #3a2a12;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.055) 0 1px, rgba(90,64,20,.045) 1px 2px, transparent 2px 4px),
+    linear-gradient(165deg, #ecd39e 0%, #cfa95e 34%, #e7cb8a 54%, #bd9448 78%, #d9ba76 100%);
+  border: 1px solid #8a6a2f;
+  outline: 1px solid rgba(122,90,40,.9);
+  outline-offset: -8px;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,246,214,.85),
+    inset 0 -1px 0 rgba(90,64,20,.45),
+    inset 0 0 22px rgba(122,90,40,.28),
+    0 2px 6px rgba(51,38,26,.28);
+  font-size: 19px;
+  line-height: 1.5;
+  font-style: normal;
+  text-shadow: 0 1px 0 rgba(255,242,205,.8), 0 -1px 1px rgba(70,50,16,.35);
+}
+.dedication::before {
+  content: "\25C6";
+  display: block;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #7a5a28;
+  text-shadow: 0 1px 0 rgba(255,242,205,.8);
+  margin-bottom: 10px;
+}
+.dedication .int-en,
+.dedication .contentSpan.en {
+  font-family: "EB Garamond", Georgia, serif;
+  font-style: normal;
+  font-size: 19px;
+}
+.dedication .int-he,
+.dedication .contentSpan.he {
+  font-family: "Frank Ruhl Libre", serif;
+  font-style: normal;
+  font-size: 19px;
+}
+.dedication a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.readerNavMenu .dedication {
+  text-align: center;
+  margin-bottom: 27px;
+}
+.bookPage .dedication {
+  text-align: center;
+  font-style: normal;
+}
+[data-mode="dark"] .dedication {
+  color: #f0dcb0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,230,180,.04) 0 1px, rgba(0,0,0,.06) 1px 2px, transparent 2px 4px),
+    linear-gradient(165deg, #6e5226 0%, #4c3718 36%, #62481f 56%, #3f2d14 80%, #57401e 100%);
+  border-color: #2e2110;
+  outline-color: rgba(211,176,120,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,230,180,.28),
+    inset 0 -1px 0 rgba(0,0,0,.6),
+    inset 0 0 22px rgba(0,0,0,.45),
+    0 2px 6px rgba(0,0,0,.5);
+  text-shadow: 0 1px 1px rgba(0,0,0,.85), 0 -1px 0 rgba(255,230,180,.22);
+}
+[data-mode="dark"] .dedication::before {
+  color: #d3b078;
+  text-shadow: 0 1px 1px rgba(0,0,0,.85);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .dedication {
+    color: #f0dcb0;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,230,180,.04) 0 1px, rgba(0,0,0,.06) 1px 2px, transparent 2px 4px),
+      linear-gradient(165deg, #6e5226 0%, #4c3718 36%, #62481f 56%, #3f2d14 80%, #57401e 100%);
+    border-color: #2e2110;
+    outline-color: rgba(211,176,120,.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255,230,180,.28),
+      inset 0 -1px 0 rgba(0,0,0,.6),
+      inset 0 0 22px rgba(0,0,0,.45),
+      0 2px 6px rgba(0,0,0,.5);
+    text-shadow: 0 1px 1px rgba(0,0,0,.85), 0 -1px 0 rgba(255,230,180,.22);
+  }
+  :root:not([data-mode="light"]) .dedication::before {
+    color: #d3b078;
+    text-shadow: 0 1px 1px rgba(0,0,0,.85);
+  }
+}
