@@ -14,7 +14,8 @@ creation, migrations, bundle build, index ordering).
 
 ## 1. What this stack is
 
-- **Web:** Django + MongoDB + React, from this fork.
+- **Web:** Django + MongoDB + React, from this fork, served by
+  gunicorn with WhiteNoise serving `/static/` (section 8).
 - **Site package:** `sites.otzar`. `SITE_PACKAGE = "sites.otzar"`
   in the operator file selects it. That line is the one
   indispensable setting.
@@ -46,7 +47,7 @@ cp deploy/local_settings.example.py sefaria/local_settings.py
 
 `sefaria/local_settings.py` is gitignored. The operator derives
 the real file from live settings; the template carries the
-OpenSefer blocks (theme middleware append, public host,
+OpenSefer blocks (public host,
 `SEARCH_URL` on the compose network, template `DIRS` prepend,
 `OTZAR_PDF_DIR`, `SITE_PACKAGE = "sites.otzar"`,
 `SEMANTIC_EMBEDDER_BACKEND = "local"`) and env-var names only.
@@ -70,6 +71,12 @@ port (`127.0.0.1:8090:8000`). The checkout mounts at `/app`;
 book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
 `OTZAR_PDF_HOST_DIR` (defaults `../../otzar-data`,
 `../../otzar-pdfs`). There is no chatbot service or env file.
+The web command runs `collectstatic` into the
+`static-collected` volume and then starts gunicorn, so the
+stack serves pages and statics with `DEBUG=false` and no host
+web-server static configuration (section 8). Put a reverse
+proxy in front of the localhost port for public exposure; the
+proxy needs no `/static/` location of its own.
 
 Host prerequisite: Elasticsearch wants `vm.max_map_count`
 1048576, and this is not warning-only: below the minimum it
@@ -93,10 +100,12 @@ docker compose -f deploy/docker-compose.otzar.yml run --rm node \
   sh -c "npm ci && npm run build-prod"
 ```
 
-Run this before first start and after any JS change. The
-production webpack build is memory-hungry; give the host several
-GB of free RAM (or swap) for the build, separate from the
-running stack's footprint.
+Run this before first start and after any JS change, then
+restart web (`docker compose -f deploy/docker-compose.otzar.yml
+up -d web`) so its startup `collectstatic` picks up the new
+bundles. The production webpack build is memory-hungry; give
+the host several GB of free RAM (or swap) for the build,
+separate from the running stack's footprint.
 
 ### 2.5 Secrets — environment only
 
@@ -411,22 +420,61 @@ chatbot script tag, and no header assistant link; the settings
 page assistant toggle row is a known leftover
 (`DIVERGENCE.md` section 6).
 
-## 8. DEBUG
+## 8. DEBUG, gunicorn, and statics
 
 `DEBUG` comes from the environment and defaults to false
-(decision D4). Set `DEBUG=true` only for local diagnosis.
+(decision D4). Set `DEBUG=true` only for local diagnosis. The
+production stack does not use Django's development server at
+all: the compose web command runs `collectstatic` and then
+gunicorn (`sefaria.wsgi:application`, 2 workers by default,
+tunable with `WEB_WORKERS`, 4 threads each, 120s timeout), and
+WhiteNoise middleware serves `/static/` from `STATIC_ROOT`
+(`/app/static-collected`, the `static-collected` compose
+volume). This replaced `runserver --insecure` on 2026-12-11
+(layer-hack retirement item 7). It is self-contained: a fresh
+host following section 2 gets working statics with `DEBUG=false`
+and no host web-server configuration; the reverse proxy in
+front of `127.0.0.1:8090` needs no `/static/` location.
 
-1. `ALLOWED_HOSTS` covers localhost and the public hostname, so
-   Django accepts our hosts with DEBUG off.
-2. Statics: the compose web service runs `runserver --insecure`
-   so `/static/` serves with DEBUG off, behind the
-   localhost-bound reverse proxy. Replace that with a
-   whitenoise/proxy static plan before any wider exposure; do
-   not publish the web port beyond localhost meanwhile.
-3. Template caching is on with DEBUG off. Template edits need a
+How statics flow:
+
+1. `collectstatic --noinput` runs on every web start, before
+   gunicorn binds the port, copying `static/`, the
+   design-system package, and every installed app's `static/`
+   (Django admin included) into the volume and
+   gzip-compressing text assets
+   (`CompressedStaticFilesStorage`, set in the operator
+   template). There is no manifest hashing and no CSS URL
+   rewriting: template URLs already carry a content hash
+   (`?v=...`), webpack bundles carry a hash in the filename,
+   and CSS references absolute `/static/` paths.
+2. After changing anything under `static/` or rebuilding the
+   JS bundles (section 2.4), restart web so `collectstatic`
+   re-runs. A file deleted from `static/` stays in the volume
+   until a clean collect; run
+   `docker compose -f deploy/docker-compose.otzar.yml run --rm web python manage.py collectstatic --noinput --clear`
+   and restart web to drop stale files.
+3. Caching: files whose names carry a content hash (the
+   webpack bundles) are served `immutable` with a ten-year
+   max-age; everything else gets a one-hour max-age and
+   revalidates by ETag. The `?v=...` template URLs are
+   content-versioned in the query string, so a changed file
+   gets a new URL immediately.
+4. `ALLOWED_HOSTS` covers localhost and the public hostname, so
+   Django accepts our hosts with DEBUG off. Keep the web port
+   bound to localhost behind the reverse proxy.
+5. Template caching is on with DEBUG off. Template edits need a
    restart to show.
-4. Error mail goes to `ADMINS` (`OTZAR_ADMIN_EMAIL`). Set a real
+6. Error mail goes to `ADMINS` (`OTZAR_ADMIN_EMAIL`). Set a real
    address or errors go nowhere.
+
+Rollback: restore the previous web `command` in
+`deploy/docker-compose.otzar.yml`
+(`["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]`),
+remove the WhiteNoise block from `sefaria/local_settings.py`
+(or restore the pre-change copy of that file), and recreate
+web. The `static-collected` volume and the `whitenoise` pin in
+`requirements.txt` are harmless leftovers under runserver.
 
 ## 9. Reindex procedure (full)
 

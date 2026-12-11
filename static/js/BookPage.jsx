@@ -226,7 +226,7 @@ class BookPage extends Component {
           this.props.multiPanel ? { type: 'AboutText', props: { index: this.state.indexDetails } } : { type: null },
           { type: 'Promo' },
           { type: 'RelatedTopics', props: { title: this.props.title } },
-          !isDictionary ? { type: 'DownloadVersions', props: { sref: this.props.title } } : { type: null },
+          !isDictionary ? { type: 'DownloadVersions', props: { sref: this.props.title, showPdfEdition: true } } : { type: null },
         ];
 
     const classes = classNames({

@@ -26,8 +26,8 @@
 #     gated off in code (see DIVERGENCE.md).
 #
 # Derived from the layer's deploy/local-settings-additions.py
-# blocks (middleware append, public host, search URL, template
-# precedence, PDF store) plus the fork's settings shape. The old
+# blocks (public host, search URL, template precedence, PDF
+# store) plus the fork's settings shape. The old
 # STATICFILES_DIRS shadowing block is gone: brand files are tracked
 # at their real paths and the theme lives in static/otzar/, which
 # upstream's STATICFILES_DIRS already serves.
@@ -197,19 +197,49 @@ CELERY_REDIS_RESULT_BACKEND_DB_NUM = 3
 
 # --- OpenSefer blocks (from the layer additions) ----------------------------
 
-# Block 1: theme delivery. Our middleware injects the Proof Sheet
-# theme loader into HTML responses. settings.py defines MIDDLEWARE
-# before it imports local_settings, so the append reads upstream's
-# own list. No STATICFILES_DIRS change: static/otzar/ is served by
-# upstream's existing entry.
-MIDDLEWARE = _sefaria_settings.MIDDLEWARE + [
-    "sites.otzar.middleware.OtzarThemeMiddleware",
-]
+# Theme delivery is native: templates/base.html carries the
+# display-mode stamp, ground style, otzar.css link, and the
+# deferred load-otzar-css.js script, with content-hash versioning
+# from the sefaria_tags {% static %} tag. No theme middleware, no
+# STATICFILES_DIRS change: static/otzar/ is collected from
+# upstream's existing entry (see the statics block below).
+
+# Statics (layer-hack retirement item 7, 2026-12-11): WhiteNoise
+# serves /static/ from STATIC_ROOT (/app/static-collected,
+# upstream's setting) with DEBUG off, replacing
+# `runserver --insecure`. The compose web command runs
+# collectstatic into the static-collected volume before starting
+# gunicorn, so a fresh host needs no manual static step and no
+# host web server configuration. WhiteNoise sits directly after
+# HostsRequestMiddleware (which must stay first) and before the
+# session/auth stack, so static requests skip that work.
+# CompressedStaticFilesStorage gzip-compresses at collect time
+# without manifest hashing or CSS URL rewriting: template URLs
+# already carry a content hash (?v=... from the sefaria_tags
+# static tag), webpack bundles carry a hash in the filename, and
+# CSS references absolute /static/ paths that manifest
+# post-processing would have to rewrite. Files whose names carry
+# a content hash are cached forever; everything else gets one
+# hour and revalidates by ETag.
+_MIDDLEWARE = list(_sefaria_settings.MIDDLEWARE)
+_MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+MIDDLEWARE = _MIDDLEWARE
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"
+    },
+}
+WHITENOISE_MAX_AGE = 3600
+WHITENOISE_IMMUTABLE_FILE_TEST = r"(\.|-)[0-9a-f]{8,}\.[^/]+$"
+# WhiteNoise's built-in types miss the theme's font formats.
+WHITENOISE_MIMETYPES = {".ttf": "font/ttf", ".otf": "font/otf"}
 
 # Block 5: template precedence. Our package templates dir goes
 # first so sites/otzar/templates/static/{terms,privacy-policy}.html
 # and static/{en,he}/about.html shadow upstream's, while every
-# other template (base.html included) still resolves upstream.
+# other template still resolves upstream; base.html is the
+# fork's own edited copy (theme head block, see above).
 # Each engine dict is copied before its DIRS list is rebuilt, so
 # the partially initialised settings module is never mutated.
 _OTZAR_TEMPLATES = []
@@ -329,48 +359,10 @@ APPLE_SSO_KEY_ID = ""
 APPLE_SSO_PRIVATE_KEY = ""
 
 # --- Logging ----------------------------------------------------------------
-# Upstream sefaria/settings.py LOGGING references
-# sefaria.utils.log.RequireDebugTrue, which does not exist at the
-# fork base, so Django cannot boot on the upstream block. Replace
-# it wholesale with a minimal console configuration; container
-# logs are the log store in this deployment. structlog must be
-# configured explicitly: its unconfigured default is the dev
-# ConsoleRenderer, whose rich traceback rendering (with locals)
-# costs seconds per logged exception and made every page take
-# ~19s on a corpus missing calendar refs. JSON rendering keeps
-# exception logging cheap.
-
-import structlog
-
-structlog.configure(
-    processors=[
-        structlog.contextvars.merge_contextvars,
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.add_logger_name,
-        structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
-        structlog.processors.JSONRenderer(),
-    ],
-    wrapper_class=structlog.stdlib.BoundLogger,
-    logger_factory=structlog.stdlib.LoggerFactory(),
-    cache_logger_on_first_use=True,
-)
-
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}
-    },
-    "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "standard"}
-    },
-    "root": {"handlers": ["console"], "level": "DEBUG" if DEBUG else "INFO"},
-    "loggers": {
-        "django": {"handlers": ["console"], "level": "INFO", "propagate": False}
-    },
-}
+# No override here: sefaria/settings.py carries the console JSON
+# LOGGING dict and the structlog configuration (layer-hack
+# retirement item 9, 2026-12-11). Do not re-add a LOGGING block
+# to this template; change settings.py instead.
 
 # --- reCAPTCHA --------------------------------------------------------------
 # Keys come from the environment. With no keys set and DEBUG off,

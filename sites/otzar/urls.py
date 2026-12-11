@@ -8,13 +8,10 @@ from django.views.generic import RedirectView
 
 import reader.views as reader_views
 
-from sites.otzar import titles as otzar_titles
 from sites.otzar import views as otzar_views
 
-# Brand the reader's page-title suffixes ("Sefaria Library" etc. in
-# tab titles) — wraps reader.views.get_page_title; see titles.py.
-# Runs at URLconf import, before any request is served.
-otzar_titles.install()
+# Page-title suffixes need no hook here: reader.views.get_page_title
+# reads LIBRARY_NAME from this package's site_settings.py directly.
 
 static_pages = []
 

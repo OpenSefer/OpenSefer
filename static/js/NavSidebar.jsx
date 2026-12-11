@@ -1220,7 +1220,89 @@ const IconLink = ({ text, url, icon, openInNewTab }) => (
   </div>
 );
 
-const DownloadVersions = ({ sref }) => {
+// OpenSefer divergence (layer-hack retirement item 3, 2026-12-11):
+// the printed-edition PDF download block, rendered natively inside
+// the Download Text module from /pdfs/index.json (sites/otzar/
+// pdfs.py + views.pdf_editions_index). This replaces the retired
+// static/otzar/pdf-link.js, which injected the same block into the
+// DOM with a MutationObserver and a URL poll. The index is fetched
+// once per page load and shared; a book with no PDF, or any fetch
+// failure, renders nothing. Only the book page asks for the block
+// (BookPage passes showPdfEdition); the reader About panel's
+// DownloadVersions module does not.
+let otzarPdfIndexPromise = null;
+const otzarPdfIndex = () => {
+  if (!otzarPdfIndexPromise) {
+    otzarPdfIndexPromise = fetch('/pdfs/index.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  }
+  return otzarPdfIndexPromise;
+};
+
+const otzarPdfLookup = (map, title) => {
+  if (!map || !title) return null;
+  const norm = (t) => t.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const t = norm(title);
+  if (Object.prototype.hasOwnProperty.call(map, t)) return map[t];
+  // A work loaded as several indexes ("Haamek Davar on Genesis",
+  // "... on Exodus") shares one edition PDF under its base title.
+  const base = Object.keys(map).find((k) => t.indexOf(k + ' on ') === 0);
+  return base ? map[base] : null;
+};
+
+const OTZAR_PDF_LABELS = {
+  heading: { en: 'Printed Edition', he: 'מהדורה מודפסת' },
+  download: { en: 'Download PDF Edition', he: 'הורדת מהדורת PDF' },
+  complete: { en: 'The complete printed edition', he: 'המהדורה המודפסת המלאה' },
+  pages: { en: 'pages', he: 'עמודים' },
+};
+
+const otzarPdfSize = (bytes) => {
+  if (!bytes && bytes !== 0) return '';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
+const PdfEdition = ({ sref }) => {
+  const [entry, setEntry] = useState(null);
+  useEffect(() => {
+    let live = true;
+    otzarPdfIndex().then((map) => {
+      if (live) setEntry(otzarPdfLookup(map, sref));
+    });
+    return () => {
+      live = false;
+    };
+  }, [sref]);
+  const url = entry && (typeof entry === 'string' ? entry : entry.url);
+  if (!url) return null;
+  const he = Sefaria.interfaceLang === 'hebrew';
+  const meta = [];
+  if (entry.pages) {
+    meta.push(`${entry.pages.toLocaleString(he ? 'he' : 'en')} ${he ? OTZAR_PDF_LABELS.pages.he : OTZAR_PDF_LABELS.pages.en}`);
+  }
+  if (entry.bytes) meta.push(otzarPdfSize(entry.bytes));
+  return (
+    <div className="otzarPdfBlock">
+      <div className="otzarPdfLabel">
+        <InterfaceText text={OTZAR_PDF_LABELS.heading} />
+      </div>
+      <a className="otzarPdfLink" href={url} download rel="noopener">
+        <span className="otzarPdfBadge">PDF</span>
+        <InterfaceText text={OTZAR_PDF_LABELS.download} />
+      </a>
+      {meta.length ? (
+        <div className="otzarPdfMeta">
+          <InterfaceText text={OTZAR_PDF_LABELS.complete} />
+          {` · ${meta.join(' · ')}`}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const DownloadVersions = ({ sref, showPdfEdition }) => {
   //sref is generally an index title, but just in case we ever need a different resolution
   const [versions, setVersions] = useState([]);
   const [isReady, setIsReady] = useState(false);
@@ -1329,6 +1411,7 @@ const DownloadVersions = ({ sref }) => {
         >
           {Sefaria._('nav_sidebar.download')}
         </a>
+        {showPdfEdition ? <PdfEdition sref={sref} /> : null}
       </div>
     </SidebarModule>
   );

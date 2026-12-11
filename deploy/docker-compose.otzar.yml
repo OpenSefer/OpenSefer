@@ -28,14 +28,37 @@ services:
       context: ..
       dockerfile: Dockerfile
     working_dir: /app
-    # DEBUG defaults to false in the operator template, and
-    # runserver serves /static/ only under DEBUG. --insecure keeps
-    # statics working behind the localhost-bound reverse proxy
-    # until a whitenoise/proxy static plan replaces it (RUNBOOK.md
-    # section 8). Do not publish this port beyond localhost.
-    command: ["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]
+    # Production server (layer-hack retirement item 7): gunicorn
+    # serves Django and WhiteNoise serves /static/ from
+    # STATIC_ROOT, with DEBUG=false. collectstatic runs on every
+    # web start into the static-collected volume, so statics are
+    # always in step with the checkout and the built bundles and
+    # a fresh host needs no manual static step (RUNBOOK.md
+    # section 8). Restart web after rebuilding the JS bundles
+    # (section 2.4) to re-collect them. Worker count is tunable
+    # per host with WEB_WORKERS; each worker loads the full
+    # Django app, so raise it only with the RAM to match. The
+    # 120s timeout covers slow reader/search renders; the
+    # gunicorn default of 30s does not. The port stays bound to
+    # localhost behind the host reverse proxy.
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py collectstatic --noinput &&
+        exec gunicorn sefaria.wsgi:application
+        --bind 0.0.0.0:8000
+        --workers ${WEB_WORKERS:-2}
+        --threads 4
+        --timeout 120
+        --access-logfile -
+        --error-logfile -
     volumes:
       - ..:/app
+      # collectstatic output (STATIC_ROOT). A named volume keeps
+      # generated statics out of the checkout and lets them
+      # survive container recreation.
+      - static-collected:/app/static-collected
       # Book data and printed-edition PDFs live outside git on the
       # host. Point these at the real directories per deployment.
       - ${OTZAR_DATA_DIR:-../../otzar-data}:/app/otzar-data:ro
@@ -147,6 +170,7 @@ services:
       start_period: 120s
 
 volumes:
+  static-collected:
   mongo-data:
   es-data:
   es-plugins:

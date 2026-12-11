@@ -419,3 +419,6 @@ mongomock==4.3.0
 sentinels==1.1.1
     # via mongomock
 ruff==0.17.0
+# WhiteNoise serves /static/ in production (gunicorn + DEBUG=false);
+# see deploy/local_settings.example.py and RUNBOOK.md section 8.
+whitenoise==6.12.0

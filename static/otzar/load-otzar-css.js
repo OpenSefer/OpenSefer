@@ -6,10 +6,9 @@
  * which flashed upstream's original light styling on every page
  * load (owner report 2026-11-11 20:22): the browser painted with
  * upstream's CSS while the deferred loader was still fetching the
- * theme. The site package's middleware now emits otzar.css as a
+ * theme. templates/base.html now emits otzar.css as a
  * render-blocking <link> in <head>, preceded by an inline
- * ground-colour <style>, so no upstream-styled paint can occur
- * (see ../LIVE-VERIFICATION.md, Addendum 30).
+ * ground-colour <style>, so no upstream-styled paint can occur.
  *
  * Four jobs remain for JS:
  *
@@ -36,16 +35,15 @@
  *    render cycle ever drops it and re-syncs its active state.
  *    The mode contract (storage key 'otzar-color-mode', <html
  *    data-mode> stamping, the 'otzar:color-mode-change' event) is
- *    shared with overrides/DropdownMenu.jsx and the middleware's
- *    pre-paint stamp — keep the three in step.
+ *    shared with static/js/common/DropdownMenu.jsx and
+ *    base.html's pre-paint stamp — keep the three in step.
  *
  * 3. The header logo's home navigation (2026-11-26). The logo is
  *    a plain <a href="/"> in upstream's Header.jsx, but the app
  *    intercepts in-app link clicks (ReaderApp's document-level
  *    handling routes "/" to its library panel and prevents the
  *    default), so a logo click never requests the root path and
- *    never reaches this package's home page — the one the
- *    middleware serves at "/". The capture-phase document click
+ *    never reaches this package's home page at "/". The capture-phase document click
  *    listener at the end of this file recognises a plain click on
  *    the logo anchor and performs a real navigation to "/"
  *    before the app's handler sees the event. Modifier and
@@ -67,9 +65,9 @@
  *    wrap to each newly rendered opening; the wrap is idempotent
  *    and a page carries exactly one.
  *
- * Versioning is owned by the middleware: its _LOADER_VERSION
- * stamps this script's URL and the otzar.css URL alike. This
- * file carries no version of its own.
+ * Versioning is automatic: base.html loads this script and
+ * otzar.css through the sefaria_tags {% static %} tag, which
+ * appends a content hash. This file carries no version.
  */
 (function () {
   var fonts = document.createElement("link");

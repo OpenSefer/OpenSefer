@@ -32,11 +32,11 @@ msgstr "Reset your OpenSefer account password."
 msgid "Logged Out | Sefaria"
 msgstr "Logged Out | OpenSefer"
 
-#: reader/views.py get_page_title() — when the base title is empty the
-#: suffix itself is the gettext string (return _(suffix)). These three
-#: entries cover the home / topic / default whole-title cases in the
-#: server-rendered title; the "X | <suffix>" compositions are mapped
-#: in sites/otzar/titles.py.
+#: reader/views.py get_page_title() builds library suffixes from
+#: LIBRARY_NAME (site_settings.py) directly. The three legacy msgids
+#: below stay for other templates that still carry them (e.g. static
+#: home page title); the topic whole-title case uses the
+#: "Texts from %(library_name)s" msgid, which needs no en entry.
 msgid "Sefaria: a Living Library of Jewish Texts Online"
 msgstr "OpenSefer"
 

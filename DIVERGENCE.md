@@ -39,17 +39,21 @@ throughout, unless the entry says otherwise.
 | `semantic_search/models.py` | Both `VectorField` dimensions change 1536 to 1024 (`SemanticTextChunk`, `Vector`). | bge-m3 emits 1024-dim vectors. | 6, commit `626728019` |
 | `semantic_search/sql/schema.sql` | `vector(1536)` becomes `vector(1024)`. The `chunking_schemes` and `embedding_models` lookup descriptions now name the Otzar section chunker and bge-m3. | Same reason. The lookup rows must describe what actually runs. | 6, commit `626728019` |
 | `static/js/sefaria/sefaria.js` | `getDescriptions` guards the index lookup: `d[(Sefaria.index(keyName) || {}).collectiveTitle]`. One line, at line 2248. | A missing index threw on the first render of a connections panel. A missing index now falls through to the other fallbacks. No behaviour change when the data resolves. | 6, commit `3648bbec6` |
+| `reader/views.py` | `get_page_title` builds library suffixes from `SITE_SETTINGS["LIBRARY_NAME"]` in the active language (home/default: the library name alone; topic: `Texts from <library name>`, localized whole-title form via the `Texts from %(library_name)s` msgid). Voices suffixes unchanged. | Retires the `sites/otzar/titles.py` monkey-patch wrapper; tab titles brand from site settings, no string rewriting. | Layer-hack retirement item 4, 2026-12-11 |
+| `templates/base.html` | Native OpenSefer head block: pre-paint display-mode stamp + ground style immediately after `<head>`; `otzar.css` link and deferred `load-otzar-css.js` script before `</head>`, URLs content-hash versioned by the `sefaria_tags` `{% static %}` tag. | Retires the `sites/otzar/middleware.py` response-rewrite middleware and its manual `_LOADER_VERSION` cache-buster; same order, same FOUC contract. | Layer-hack retirement items 1 + 3, 2026-12-11 |
 | `reader/views.py` | `initialSettings.biLayout` defaults to `heLeft` (Hebrew left, English right) instead of `stacked`; the `biLayout` cookie a visitor sets still overrides and persists. `chatbot_access_props` always returns disabled and mints no chatbot token. | Decision D2 (side-by-side default for every visitor) and D1 (assistant out of this fork), 2026-12-10. | 5 / 2 |
 | `static/js/ReaderApp.jsx` | Fallback `initialSettings.biLayout` is `heLeft`, matching the server default. | Same D2 decision; the fallback must not reintroduce stacked. | 5 |
-| `sefaria/urls_library.py` | Library root route `path("", reader_views.home)` moved after `shared_patterns`, so the site package's `path("")` home page matches first and `/` serves it instead of redirecting to `/texts`. | Native home page; the middleware root claim stays removed. | 5 |
-| `static/js/NavSidebar.jsx` | Donation/catalogue sidebar modules removed; About module replaced with OpenSefer text; Learning Schedules composed as unlinked text from `static/js/parashah-ranges.json`. Marker `otzar-navsidebar-override-v5`. | Layer webpack wrapper landed as a native edit. | 5 |
+| `sefaria/urls_library.py` | Library root route `path("", reader_views.home)` moved after `shared_patterns`, so the site package's `path("")` home page matches first and `/` serves it instead of redirecting to `/texts`. | Native home page; no middleware root claim. | 5 |
+| `static/js/NavSidebar.jsx` | Donation/catalogue sidebar modules removed; About module replaced with OpenSefer text; Learning Schedules composed as unlinked text from `static/js/parashah-ranges.json`. Marker `otzar-navsidebar-override-v5`. `PdfEdition` renders the printed-edition PDF download block natively inside the Download Text module from `/pdfs/index.json` (book page only, via `showPdfEdition` from `BookPage.jsx`). | Layer webpack wrapper landed as a native edit; `PdfEdition` retires the `static/otzar/pdf-link.js` DOM-injection script (MutationObserver + URL poll). | 5; layer-hack retirement item 3, 2026-12-11 |
 | `static/js/Misc.jsx` | `DonateLink` renders nothing. Marker `otzar-misc-override-v1`. | Removal, not retargeting (owner ruling 2026-11-11). | 5 |
 | `static/js/common/DropdownMenu.jsx` | System/Light/Dark display-mode toggle under the language toggle (`otzar-color-mode` localStorage contract). Marker `otzar-dropdownmenu-override-v1`. | Layer wrapper landed natively. | 5 |
-| `static/js/sefaria/strings.js` | About label re-pointed at `common.about`; title suffixes name OpenSefer; `otzar.display_mode*` keys added. Marker `otzar-strings-override-v3`. | Layer wrapper landed natively. | 5 |
+| `static/js/sefaria/i18n/interface/en.json`, `static/js/sefaria/i18n/interface/he.json` | `header.about_sefaria` carries the plain About value (`About` / `אודות`, the `common.about` text); `sefaria.sefaria_a_living_library_of_jewish_texts` is `OpenSefer`; `sefaria.texts_from_the_sefaria_library` names OpenSefer; `otzar.display_mode`, `otzar.display_mode_system`, `otzar.display_mode_light`, `otzar.display_mode_dark` added. `static/js/sefaria/strings.js` is unmodified upstream (no runtime mutation, no marker). | Values live in the i18n source JSON, retiring the runtime map mutation in `strings.js` (marker `otzar-strings-override-v3`). The `.po` catalog shadowing in `sites/otzar/locale/` is unchanged. | 5; layer-hack retirement item 5, 2026-12-11 |
 | `sefaria/system/context_processors.py` | `chatbot_user_token` never emits a chatbot script URL. | D1: no assistant service is configured and nothing may call one; upstream's fallback loads Sefaria's hosted bundle. | 2 |
 | `semantic_search/tests/semantic_search_test.py` | Mock vectors 1536 to 1024. | Local bge-m3 dimension; mocks must match the schema. | 6 follow-up |
 | `static/js/SettingsPage.jsx` | Library Assistant toggle row and its state removed from the account tab. | D1: assistant gated off; settings UI must not offer it. | 5 follow-up |
 | `.gitignore` | Env files ignored; vendored ES plugin zips/jars excepted from `*.zip`/`*.jar`. | Secrets stay out; plugin provisioning is tracked. | 2 |
+| `sefaria/settings.py` | The broken upstream `LOGGING` block (it referenced `sefaria.utils.log.RequireDebugTrue` and `sefaria.utils.log.ErrorTypeFilter`, neither of which exists; that module is entirely commented out) is replaced with the console JSON `LOGGING` dict plus the explicit `structlog.configure` (JSON renderer) that used to live as an override in `deploy/local_settings.example.py`. Root level reads the `DEBUG` environment variable. A `local_settings` that defines its own `LOGGING`/`structlog.configure` (upstream example, CI) still overrides it. | Django could not boot on the upstream block, so the operator template had to replace `LOGGING` wholesale. The configuration now lives once, upstream, and the template carries no logging override. JSON rendering keeps exception logging cheap; structlog's unconfigured dev renderer cost seconds per logged exception. | Layer-hack retirement item 9, 2026-12-11 |
+| `requirements.txt` | Adds `whitenoise==6.12.0` (appended with the other post-pip-compile additions). `gunicorn==23.0.0` was already pinned upstream. | WhiteNoise serves `/static/` under gunicorn with `DEBUG=false`, replacing `runserver --insecure`. The middleware/storage configuration lives in the operator template (`deploy/local_settings.example.py`), and the compose web command runs `collectstatic` into the `static-collected` volume before starting gunicorn (`RUNBOOK.md` section 8). No host web-server static configuration is needed on a fresh host. | Layer-hack retirement item 7, 2026-12-11 |
 
 ### 1.2 Brand surfaces (replaced in place)
 
@@ -65,14 +69,29 @@ upstream files with OpenSefer artwork. The masters live in
 | `static/icons/library/favicon.ico`, `favicon.png`, `favicon.svg`, `apple-touch-icon.png`, `library-192.png`, `library-512.png`, `library-maskable.png` | Replaced with OpenSefer art. | 4 |
 | `static/img/library-logo-english.png`, `library-logo-english-white.png`, `library-logo-hebrew.png`, `library-logo-hebrew-white.png` | Replaced with OpenSefer art in the transparent treatment `LOGOS.md` specifies. New coverage: the layer could not reach these. `build-logos.py` emits both sizes and white variants from the same masters. | 4 |
 
-Verified 2026-12-09: the 11 files that exist in the layer
-(`sites/otzar/static/` copies) are byte-identical to the layer
-files (SHA-256). The four social images have no layer copy to compare
-against; they come from the same masters. The 2 tablet-header
-files (`static/otzar/logos/otzar-mark.png`,
+Verified 2026-12-09: the 11 files that exist in the layer are
+byte-identical to the layer files (SHA-256). The four social
+images have no layer copy to compare against; they come from the
+same masters. The 2 tablet-header files
+(`static/otzar/logos/otzar-mark.png`,
 `static/otzar/logos/otzar-lockup.png`) are byte-identical to the
 layer files. The manifest view and route are unchanged: name
 `OpenSefer`, theme and background `#0C223A`.
+
+The 17 files above are the whole brand set, and
+`data/build-logos.py` emits all 17, including the four social
+images (`library-logo-{english,hebrew}{,-white}.png`, the
+`sefaria/image_generator.py` header/fallback art, derived by
+upscaling the 200px lockup so regeneration reproduces the
+shipped art). The duplicate package copies under
+`sites/otzar/static/` (13 files) are deleted: `sites.otzar` is
+not an installed app, so that `static/` tree was never served,
+and nothing referenced it (layer-hack retirement item 8,
+2026-12-11). Regeneration verified 2026-12-11: all 17 outputs
+byte-identical to the shipped files in the reference
+environment; in the staging web container the wordmark files
+differ only by FreeType rendering, so the shipped bytes were
+kept.
 
 ### 1.3 Fork-owned documentation
 
@@ -89,8 +108,8 @@ layer files. The manifest view and route are unchanged: name
 
 | Area | Files | Phase |
 |---|---|---|
-| Site package | `sites/otzar/` (32 files: `__init__.py`, `site_settings.py`, `categories.py`, `titles.py`, `middleware.py`, `urls.py`, `views.py`, `pdfs.py`, `locale/en` and `locale/he` `django.po` + `django.mo`, `static/`, `templates/`) | 1, commit `30f806d10` |
-| Theme | `static/otzar/otzar.css`, `static/otzar/load-otzar-css.js`, `static/otzar/pdf-link.js`, `static/otzar/fonts.md`, `static/otzar/logos/otzar-mark.png`, `static/otzar/logos/otzar-lockup.png` | 3, commit `dab525a46` |
+| Site package | `sites/otzar/` (`__init__.py`, `site_settings.py`, `categories.py`, `urls.py`, `views.py`, `pdfs.py`, `locale/en` and `locale/he` `django.po` + `django.mo`, `templates/`; no `static/` tree since item 8) | 1, commit `30f806d10` |
+| Theme | `static/otzar/otzar.css`, `static/otzar/load-otzar-css.js`, `static/otzar/fonts.md`, `static/otzar/logos/otzar-mark.png`, `static/otzar/logos/otzar-lockup.png` | 3, commit `dab525a46` |
 | Logo masters | `theme/logos/source/logo.png`, `theme/logos/source/logo-icon.png` | 4 |
 | Semantic search | `deploy/embedder/` (`Dockerfile`, `app.py`, `requirements.txt`) | 7, commit `d33949c67` |
 | Operator settings + compose | `deploy/local_settings.example.py` (template only; copy to gitignored `sefaria/local_settings.py`), `deploy/docker-compose.otzar.yml`, `deploy/es-plugins/`, `deploy/es-plugin-src/`, `deploy/es-plugins-manifest.json`, `deploy/install-es-plugins.sh` | 2 |
@@ -103,16 +122,25 @@ layer files. The manifest view and route are unchanged: name
 
 Notes on the new files:
 
-- `sites/otzar/middleware.py` differs from the layer copy. The
-  root-path claim is removed; the fork serves the home page
-  through the URLconf (Phase 5 root-route move, section 5).
+- `sites/otzar/middleware.py` and `sites/otzar/titles.py` are
+  retired (2026-12-11): theme delivery is native in
+  `templates/base.html` (section 1.1) and page-title suffixes are
+  built from `LIBRARY_NAME` in `reader/views.py`. Neither file
+  exists in the fork anymore; no middleware registration remains
+  in `deploy/local_settings.example.py`, and `sites/otzar/urls.py`
+  carries no import-time hook.
 - `sites/otzar/urls.py` and `sites/otzar/views.py` differ from the
   layer copies only in path references (`theme/` became
   `static/otzar/`) and root-route comments.
 - `static/otzar/otzar.css` differs from the layer `theme/otzar.css`
   only in the same path references (3 lines).
-- `static/otzar/load-otzar-css.js`, `static/otzar/pdf-link.js`, and
-  `static/otzar/fonts.md` are byte-identical to the layer files.
+- `static/otzar/load-otzar-css.js` and `static/otzar/fonts.md`
+  are byte-identical to the layer files.
+- `static/otzar/pdf-link.js` is retired (2026-12-11, item 3):
+  the PDF download block is rendered by `PdfEdition` in
+  `static/js/NavSidebar.jsx` from `/pdfs/index.json`; no
+  MutationObserver, URL poll, or DOM injection remains, and
+  `templates/base.html` no longer loads the script.
 - The `.mo` catalogs are byte-identical to the layer files. They
   were regenerated from the `.po` files with `compilemessages`.
   Never hand-edit a `.mo` file.
@@ -124,10 +152,11 @@ Notes on the new files:
   NavSidebar Learning Schedules module consumes (Phase 5).
 - `data/fix_entity_search.py` is a rewrite from the `data/README.md`
   spec (section 6). No copy of the original exists in either repo.
-- Brand art exists twice in the fork: the upstream paths in
-  section 1.2 and the package copies under `sites/otzar/static/`.
-  The package copies are the layer originals. The upstream paths
-  are the ones the site serves. Keep both sets in step.
+- Brand art exists once in the fork: the upstream paths in
+  section 1.2, which are the ones the site serves. The package
+  copies under `sites/otzar/static/` were deleted 2026-12-11
+  (item 8); that package is not an installed app, so its
+  `static/` tree was never served.
 - `docs/assets/opensefer-lockup.png` and
   `docs/assets/opensefer-mark.png` are PNSFR-17 README art, not
   layer files.
@@ -136,12 +165,12 @@ Notes on the new files:
 
 - `node/webpack.config.js` — the stock config builds the bundles.
   The webpack-alias lane is gone (section 5).
-- `templates/base.html` — the theme arrives through the middleware,
-  not through a template edit.
 - `sites/sefaria`, `sites/generic`, `sites/s4d` — untouched.
-- `sefaria/settings.py` — the operator template
+- `sefaria/settings.py` apart from the logging block
+  (section 1.1, item 9) — the operator template
   (`deploy/local_settings.example.py`, copied to the gitignored
-  `sefaria/local_settings.py`) carries the delta.
+  `sefaria/local_settings.py`) carries the rest of the delta,
+  and carries no `LOGGING` override.
 - `sefaria/image_generator.py` — only its input files change
   (section 1.2).
 
@@ -187,9 +216,13 @@ sits at line 2248 at the base, not 2240 as at the pin.
   webpack-alias lane is gone: the stock
   `node/webpack.config.js` builds the bundles, and the override
   markers survive as greppable strings in the native files.
-- **Remaining:** Phase 12 (retire layer machinery) waits on the
-  live pass. Nothing here was verified against a live instance
-  in this VM.
+- **Remaining:** Phase 12 (retire layer machinery) is partly
+  done: items 1 (middleware), 3 (pdf-link injection), 4 (titles
+  wrapper), 5 (runtime strings mutation), 7 (runserver statics,
+  now gunicorn + WhiteNoise), 8 (duplicate brand art), and 9
+  (LOGGING override) retired 2026-12-11 and verified on staging
+  (section 8). The remaining layer-hack items still wait on
+  their own passes.
 
 ## 6. Known gaps and flags
 
@@ -231,11 +264,14 @@ These are open. They are not silent defaults.
    (`static/js/SettingsPage.jsx`), matching the assistant
    being gated off (D1). The `libraryAssistantEnabled` prop
    remains in `_account_settings_props` for other consumers.
-8. `DEBUG` defaults false in the operator template. The compose
-   web service runs `runserver --insecure` so statics serve
-   behind the localhost-bound proxy; a whitenoise/proxy static
-   plan should replace that before any wider exposure
-   (`RUNBOOK.md` section 8).
+8. Resolved 2026-12-11 (item 7): `DEBUG` defaults false in the
+   operator template, and statics no longer need
+   `runserver --insecure`. The compose web service runs
+   `collectstatic` into the `static-collected` volume and then
+   gunicorn; WhiteNoise middleware (configured in the operator
+   template) serves `/static/` from `STATIC_ROOT`
+   (`RUNBOOK.md` section 8). The web port stays bound to
+   localhost behind the reverse proxy.
 
 Resolved since the Phase 11 list: 1536-dim test mocks (now
 1024), `LocalEmbedder` docstring parity overstatement (fixed),
@@ -263,7 +299,7 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `LIVE-VERIFICATION.md` | Historical | Live probes stay the acceptance reference for Phase 11. Not re-run here: no live instance exists in this VM. |
 | `PIN` | Historical | Superseded by the fork-base and layer-pin lines at the top of this file. |
 | `preview.html` | Historical | Layer preview page. No fork use. |
-| `arranger/arranger.js` | Dropped | Shelved. Lanes 4 and 6 superseded it. Its three hide entries are disabled. Its only enabled entry is the mode-toggle hook, which the middleware and the DropdownMenu override already cover. Do not install it. |
+| `arranger/arranger.js` | Dropped | Shelved. Lanes 4 and 6 superseded it. Its three hide entries are disabled. Its only enabled entry is the mode-toggle hook, which the base.html mode stamp and the DropdownMenu override already cover. Do not install it. |
 | `assistant/ARCHITECTURE.md` | Dropped (D1) | Assistant out of this fork (D1); stays in layer repo. |
 | `assistant/deploy-assistant.sh` | Dropped (D1) | Same. |
 | `assistant/docker-compose.otzar.yml` | Dropped (D1) | Same. |
@@ -323,7 +359,7 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `overrides/Misc.jsx` | Reimplemented | Native edit to `static/js/Misc.jsx`. |
 | `overrides/NavSidebar.jsx` | Reimplemented | Native edit to `static/js/NavSidebar.jsx`. |
 | `overrides/parashah-ranges.json` | Reimplemented | Computed data at `static/js/parashah-ranges.json`. Produced by `data/build-ranges.mjs` / `data/generate-schedule.py`. |
-| `overrides/strings.js` | Reimplemented | Native edit to `static/js/sefaria/strings.js`. |
+| `overrides/strings.js` | Reimplemented | Values in `static/js/sefaria/i18n/interface/{en,he}.json`; `strings.js` itself is unmodified upstream (item 5, 2026-12-11). |
 | `overrides/webpack.config.otzar.js` | Dropped | The webpack-alias lane is deleted in Phase 5. The stock config builds the bundles. |
 | `semantic-search/0001-local-embedder.patch` | Reimplemented | Applied as commits (Phase 6). The patch file retires in Phase 12. |
 | `semantic-search/README.md` | Historical | Design record. The live rules are in `RUNBOOK.md` and section 1.1. One claim in it is stale (Bearer auth, section 4). |
@@ -335,22 +371,22 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `sites/otzar/locale/en/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/en/LC_MESSAGES/django.po` (Phase 1). |
 | `sites/otzar/locale/he/LC_MESSAGES/django.mo` | Reimplemented | Regenerated from the `.po` file. Byte-identical to the layer file. |
 | `sites/otzar/locale/he/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/he/LC_MESSAGES/django.po` (Phase 1). |
-| `sites/otzar/middleware.py` | Reimplemented | `sites/otzar/middleware.py` (Phase 1). Root-path claim removed; root route native (Phase 5). |
+| `sites/otzar/middleware.py` | Dropped | Retired 2026-12-11 (item 1): theme head block is native in `templates/base.html`, content-hash static versioning, no response rewrite. Supersedes the manual cache-bump lane. |
 | `sites/otzar/pdfs.py` | Reimplemented | `sites/otzar/pdfs.py` (Phase 1). |
 | `sites/otzar/site_settings.py` | Reimplemented | `sites/otzar/site_settings.py` (Phase 1). Key set matches `sites/s4d` at the fork base. |
-| `sites/otzar/static/icons/library/apple-touch-icon.png` | Reimplemented | `sites/otzar/static/icons/library/apple-touch-icon.png` (Phase 1). |
-| `sites/otzar/static/icons/library/favicon.ico` | Reimplemented | `sites/otzar/static/icons/library/favicon.ico` (Phase 1). |
-| `sites/otzar/static/icons/library/favicon.png` | Reimplemented | `sites/otzar/static/icons/library/favicon.png` (Phase 1). |
-| `sites/otzar/static/icons/library/favicon.svg` | Reimplemented | `sites/otzar/static/icons/library/favicon.svg` (Phase 1). |
-| `sites/otzar/static/icons/library/library-192.png` | Reimplemented | `sites/otzar/static/icons/library/library-192.png` (Phase 1). |
-| `sites/otzar/static/icons/library/library-512.png` | Reimplemented | `sites/otzar/static/icons/library/library-512.png` (Phase 1). |
-| `sites/otzar/static/icons/library/library-maskable.png` | Reimplemented | `sites/otzar/static/icons/library/library-maskable.png` (Phase 1). |
-| `sites/otzar/static/img/library-logo-english.svg` | Reimplemented | `sites/otzar/static/img/library-logo-english.svg` (Phase 1). |
-| `sites/otzar/static/img/library-logo-hebrew.svg` | Reimplemented | `sites/otzar/static/img/library-logo-hebrew.svg` (Phase 1). |
-| `sites/otzar/static/img/logo-hebrew.png` | Reimplemented | `sites/otzar/static/img/logo-hebrew.png` (Phase 1). |
-| `sites/otzar/static/img/logo.svg` | Reimplemented | `sites/otzar/static/img/logo.svg` (Phase 1). |
-| `sites/otzar/static/otzar/logos/otzar-lockup.png` | Reimplemented | `sites/otzar/static/otzar/logos/otzar-lockup.png` (Phase 1). |
-| `sites/otzar/static/otzar/logos/otzar-mark.png` | Reimplemented | `sites/otzar/static/otzar/logos/otzar-mark.png` (Phase 1). |
+| `sites/otzar/static/icons/library/apple-touch-icon.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/favicon.ico` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/favicon.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/favicon.svg` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/library-192.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/library-512.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/icons/library/library-maskable.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/img/library-logo-english.svg` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/img/library-logo-hebrew.svg` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/img/logo-hebrew.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/img/logo.svg` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/otzar/logos/otzar-lockup.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
+| `sites/otzar/static/otzar/logos/otzar-mark.png` | Dropped | Duplicate of the served brand file at the same path under `static/`; deleted 2026-12-11 (item 8). `sites.otzar` is not an installed app, so the copy was never served. |
 | `sites/otzar/templates/home/en.html` | Reimplemented | `sites/otzar/templates/home/en.html` (Phase 1). |
 | `sites/otzar/templates/home/he.html` | Reimplemented | `sites/otzar/templates/home/he.html` (Phase 1). |
 | `sites/otzar/templates/static/en/about.html` | Reimplemented | `sites/otzar/templates/static/en/about.html` (Phase 1). |
@@ -358,7 +394,7 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `sites/otzar/templates/static/privacy-policy.html` | Reimplemented | `sites/otzar/templates/static/privacy-policy.html` (Phase 1). |
 | `sites/otzar/templates/static/terms.html` | Reimplemented | `sites/otzar/templates/static/terms.html` (Phase 1). |
 | `sites/otzar/templates/static/updates.html` | Reimplemented | `sites/otzar/templates/static/updates.html` (Phase 1). |
-| `sites/otzar/titles.py` | Reimplemented | `sites/otzar/titles.py` (Phase 1). Wrapper around `reader.views.get_page_title`. |
+| `sites/otzar/titles.py` | Dropped | Retired 2026-12-11 (item 4): `reader/views.py` `get_page_title` reads `LIBRARY_NAME` from site settings; no wrapper, no `sourcesheets.views` re-pointing. |
 | `sites/otzar/urls.py` | Reimplemented | `sites/otzar/urls.py` (Phase 1). Path references updated. |
 | `sites/otzar/views.py` | Reimplemented | `sites/otzar/views.py` (Phase 1). Path reference updated. |
 | `theme/fonts.md` | Reimplemented | `static/otzar/fonts.md` (Phase 3). |
@@ -366,12 +402,122 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `theme/logos/source/logo-icon.png` | Reimplemented | `theme/logos/source/logo-icon.png` (Phase 4). |
 | `theme/logos/source/logo.png` | Reimplemented | `theme/logos/source/logo.png` (Phase 4). |
 | `theme/otzar.css` | Reimplemented | `static/otzar/otzar.css` (Phase 3). 3 path-reference lines differ. |
-| `theme/pdf-link.js` | Reimplemented | `static/otzar/pdf-link.js` (Phase 3). Byte-identical. |
+| `theme/pdf-link.js` | Dropped | Retired 2026-12-11 (item 3): `PdfEdition` in `static/js/NavSidebar.jsx` renders the block from `/pdfs/index.json`; the injection script is deleted. |
 
 Nothing is silently left behind. Count: 112 layer files, 112 rows
 above.
 
 ## 8. Verification record
+
+### 2026-12-11 layer-hack retirement item 7 (staging, live)
+
+- Item 7 (statics): `runserver --insecure` is gone. The compose
+  web command runs `collectstatic --noinput` into the
+  `static-collected` volume and then gunicorn (2 workers,
+  4 threads, 120s timeout; `WEB_WORKERS` tunes the count);
+  WhiteNoise middleware, configured in the operator template
+  directly after `HostsRequestMiddleware`, serves `/static/`
+  from `STATIC_ROOT` with `DEBUG=false` (verified in the
+  running container). `whitenoise==6.12.0` is pinned in
+  `requirements.txt`; gunicorn was already pinned. No manifest
+  hashing: template URLs carry `?v=` content hashes, bundles
+  carry filename hashes, and CSS uses absolute `/static/`
+  paths. Hashed bundle names serve `immutable` (ten-year
+  max-age); other statics serve a one-hour max-age with ETag
+  revalidation (304 verified) and gzip where the client accepts
+  it (`otzar.css` 184,994 bytes, 50,397 gzipped).
+- Verified on staging after rebuilding the web image and
+  recreating web from the compose files alone (static 200
+  about 8s after container start; a clean
+  `collectstatic --clear` in a one-off container reproduced
+  the identical 3,675-file / 280MB volume manifest in 10s:
+  2,110 files copied, 1,565 post-processed): home, `/texts`,
+  a reader page (`/Tomer_Devorah`), `/search?q=torah`, and
+  `/about` all 200, warm page times 2.5-3.1s, in line with
+  the runserver baseline (2.8-2.9s); all 53 static URLs
+  referenced by those pages 200 (hashed `otzar.css`, the
+  client bundle, design-system CSS, favicons, icons, logo);
+  all 38 absolute `/static/` URLs referenced from the key
+  stylesheets 200 (fonts included, served `font/ttf` /
+  `font/otf` via `WHITENOISE_MIMETYPES`); Django admin login
+  200 with all 7 of its static assets 200; 8 parallel mixed
+  page/static requests all 200. The deleted
+  `/static/otzar/pdf-link.js` now 404s (runserver answered
+  500); root `/favicon.ico` still 404s, as before item 8
+  recorded. Both 404s fall through to Django's error page and
+  take page-render time; neither is a static-serving fault.
+- Rollback is documented in `RUNBOOK.md` section 8: restore
+  the runserver command, remove the WhiteNoise block from
+  `sefaria/local_settings.py` (or restore the pre-change
+  copy), recreate web.
+
+### 2026-12-11 layer-hack retirement items 8 + 9 (staging, live)
+
+- Item 8 (duplicate brand art deleted): the 13 package copies
+  under `sites/otzar/static/` were byte-identical to the served
+  files under `static/` and referenced nowhere (templates, CSS,
+  JS, settings, manifest all point at `/static/...`;
+  `sites.otzar` is not in `INSTALLED_APPS`, so its `static/`
+  tree was never served). Deleted on staging.
+  `data/build-logos.py` now emits all 17 brand files including
+  the four social images, and no longer copies shadows into
+  the package. Reference-environment regeneration: all 17
+  outputs byte-identical to the shipped files. Staging
+  container regeneration: mark-only files byte-identical,
+  wordmark files differ by FreeType rendering only (same
+  dimensions); shipped bytes kept. After deletion and a web
+  restart: every brand URL 200 (header SVGs, `logo.svg`,
+  `logo-hebrew.png`, the four social PNGs, favicon
+  ico/png/svg, apple-touch-icon, library-192/512/maskable,
+  otzar mark/lockup), `/site.webmanifest` 200 with the three
+  manifest icons, and `/api/img-gen/` 200 PNG 1200x630
+  (facebook/en) and 1200x600 (twitter/he). Root `/favicon.ico`
+  404s as before; no route serves it in this site package and
+  `base.html` links the `/static/icons/library/` files.
+- Item 9 (LOGGING): `sefaria/settings.py` carries the console
+  JSON `LOGGING` and `structlog.configure`; the override block
+  is gone from `deploy/local_settings.example.py`, and staging
+  `sefaria/local_settings.py` was regenerated from the template
+  (previous copy backed up on the host; secrets stay in the
+  environment). Web restarted clean; container logs show the
+  same prefix-plus-JSON structured lines as before, calendar
+  exceptions log as JSON with a plain traceback field in
+  milliseconds (no rich locals rendering), and pages answer
+  in ~2.8-2.9s (`/`, `/texts`, `/calendars`, `/about`), in line
+  with the pre-change baseline. `RUNBOOK.md` never mentioned
+  the LOGGING workaround, so it needed no update.
+
+### 2026-12-11 layer-hack retirement items 1 + 4 (staging, live)
+
+- Item 1 (middleware retired, native `templates/base.html` head):
+  home, `/texts`, `/about`, `/topics`, and a book page
+  (`/Tomer_Devorah`) all 200 in English and Hebrew interface;
+  head order matches the middleware output (mode stamp, ground
+  style, upstream stylesheets, then `otzar.css` + deferred
+  `load-otzar-css.js` + `pdf-link.js` before `</head>`);
+  asset URLs carry content hashes (`otzar.css?v=6a9d0060` at
+  verification time) from the `sefaria_tags` static tag, no
+  manual version stamp anywhere in the tree. Headless Chromium
+  computed styles: system-light and explicit-light ground
+  `#FAF4E3`, explicit-dark and system-dark `#201507`, `data-mode`
+  stamped only for explicit choices. Response times in line
+  with the pre-change capture (~2.8-3.1s vs ~2.4-2.6s on a
+  loaded staging box; no middleware rewrite in the path).
+  Behavior deltas, both intentional: error pages (404) now
+  carry the theme (the middleware skipped non-200 responses),
+  and standalone templates that do not extend `base.html`
+  (`compare.html`, `edit_text.html`, gdocs exports) no longer
+  receive theme injection.
+- Item 4 (titles wrapper retired, `LIBRARY_NAME` suffixes):
+  page titles match the pre-change capture on every checked
+  page and language, with one intentional fix: Hebrew `/texts`
+  was the Hebrew Sefaria tagline (the locale catalog override
+  loses to upstream's catalog at the current `LOCALE_PATHS`
+  order) and is now `OpenSefer`. Topic-page suffixes had no
+  live topic data on staging to check against; the suffix
+  table was verified case-by-case against the old wrapper
+  logic (160 combinations of base/module/page-type/language,
+  zero differences outside the Hebrew home fix above).
 
 ### 2026-12-10 follow-up (D1/D2/D4, this VM, static only)
 
