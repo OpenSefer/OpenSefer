@@ -7,6 +7,9 @@ def test_prefixes_plain_names():
     assert normalize_author_name(
         "Chaim ben Betzalel (the Maharal's brother), of Friedberg"
     ) == "R. Chaim ben Betzalel (the Maharal's brother), of Friedberg"
+    assert normalize_author_name(
+        "Moshe ben Nachman (the Ramban)"
+    ) == "R. Moshe ben Nachman (the Ramban)"
 
 
 def test_leaves_honorific_forms():
@@ -17,7 +20,9 @@ def test_leaves_honorific_forms():
         "Rabbeinu Nissim of Gerona (the Ran)",
         "The Maharal of Prague (R. Yehudah Loew)",
         "Maharal of Prague (R. Yehudah Loew)",
-        "Moshe ben Nachman (the Ramban)",
+        "the Ramban (R. Moshe ben Nachman)",
+        "Rabbeinu Yonah Gerondi (attributed)",
+        "Anonymous",
         "R. Yisrael Meir Kagan, the Chafetz Chaim",
     ]:
         assert normalize_author_name(name) == name
