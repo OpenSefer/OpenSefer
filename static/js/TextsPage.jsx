@@ -102,9 +102,15 @@ const TextsPage = ({
 
   const dedication = Sefaria._siteSettings.TORAH_SPECIFIC && !compare ? <Dedication /> : null;
 
+  const libraryMessageText =
+    typeof Sefaria._siteSettings.LIBRARY_MESSAGE === 'string'
+      ? Sefaria._siteSettings.LIBRARY_MESSAGE
+      : Sefaria.interfaceLang === 'hebrew'
+        ? Sefaria._siteSettings.LIBRARY_MESSAGE?.he || Sefaria._siteSettings.LIBRARY_MESSAGE?.en
+        : Sefaria._siteSettings.LIBRARY_MESSAGE?.en || Sefaria._siteSettings.LIBRARY_MESSAGE?.he;
   const libraryMessage =
-    Sefaria._siteSettings.LIBRARY_MESSAGE && !compare ? (
-      <div className="libraryMessage" dangerouslySetInnerHTML={{ __html: Sefaria._siteSettings.LIBRARY_MESSAGE }}></div>
+    libraryMessageText && !compare ? (
+      <div className="libraryMessage" dangerouslySetInnerHTML={{ __html: libraryMessageText }}></div>
     ) : null;
 
   const sidebarModules = [
@@ -183,21 +189,21 @@ const Dedication = () => {
     }
   }, []);
 
-  // Show the dedication in the interface language only: English UI
-  // reads the sheet's English column, Hebrew UI its Hebrew column,
-  // falling back to the other column when the matching one is empty.
-  const isHebrewInterface = Sefaria.interfaceLang === 'hebrew';
-  const shownLang = isHebrewInterface
-    ? dedicationData?.he
-      ? 'he'
-      : 'en'
-    : dedicationData?.en
-      ? 'en'
-      : 'he';
+  // InterfaceText selects the interface language's column with
+  // fallback to the other (upstream behavior); dir follows the
+  // column that will actually show.
+  const shownLang =
+    Sefaria.interfaceLang === 'hebrew'
+      ? dedicationData?.he
+        ? 'he'
+        : 'en'
+      : dedicationData?.en
+        ? 'en'
+        : 'he';
   return dedicationData && (dedicationData.en || dedicationData.he) ? (
     <div className="dedication" dir={shownLang === 'he' ? 'rtl' : 'ltr'}>
       <span>
-        <InterfaceText markdown={{ [shownLang]: dedicationData[shownLang] }} />
+        <InterfaceText markdown={dedicationData} />
       </span>
     </div>
   ) : null;

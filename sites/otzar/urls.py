@@ -16,14 +16,13 @@ from sites.otzar import views as otzar_views
 # Runs at URLconf import, before any request is served.
 otzar_titles.install()
 
-static_pages = [
-    "terms",
-    "privacy-policy",
-    "updates",
-]
+static_pages = []
 
 static_pages_by_lang = [
     "about",
+    "terms",
+    "privacy-policy",
+    "updates",
 ]
 
 site_urlpatterns = [
@@ -62,7 +61,6 @@ site_urlpatterns = [
     # static/<lang>/<page>.html for the by-language list. Our content
     # comes from our own templates dir (see templates/static/ and the
     # TEMPLATES block in deploy/local-settings-additions.py).
-    re_path(r"^(%s)/?$" % "|".join(static_pages), reader_views.serve_static),
     re_path(r"^(%s)/?$" % "|".join(static_pages_by_lang),
             reader_views.serve_static, {"by_lang": True}),
 ]

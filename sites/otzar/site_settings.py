@@ -36,7 +36,10 @@ SITE_SETTINGS = {
         "TRANSLATION_PREFERENCE_EN": "https://help.sefaria.org/hc/en-us/articles/18613593620636-How-to-Choose-a-Preferred-Translation",
         "TRANSLATION_PREFERENCE_HE": "https://help.sefaria.org/hc/he/articles/18613593620636-%D7%91%D7%97%D7%99%D7%A8%D7%AA-%D7%AA%D7%A8%D7%92%D7%95%D7%9D-%D7%9E%D7%95%D7%A2%D7%93%D7%A3",
     },
-    "LIBRARY_MESSAGE": "OpenSefer publishes classical Hebrew works in a new English translation, segment by segment, Hebrew and English side by side.",
+    "LIBRARY_MESSAGE": {
+        "en": "OpenSefer publishes classical Hebrew works in a new English translation, segment by segment, Hebrew and English side by side.",
+        "he": "OpenSefer מפרסמת ספרי קודש קלאסיים בתרגום אנגלי חדש, קטע אחר קטע, העברית והאנגלית זו לצד זו.",
+    },
     "COLLECTIONS_BUCKET": "otzar-collection-images",
     "PROFILES_BUCKET": "otzar-profile-pictures",
     "UGC_BUCKET": "otzar-sheet-user-uploaded-media",
