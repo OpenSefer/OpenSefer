@@ -15,6 +15,8 @@ def test_prefixes_plain_names():
 def test_leaves_honorific_forms():
     for name in [
         "R. Yosef Karo",
+        "Rebbe Nachman of Breslov",
+        "Rabbenu Tam",
         "Rabbeinu Nissim of Gerona (the Ran)",
         "The Maharal of Prague (R. Yehudah Loew)",
         "Maharal of Prague (R. Yehudah Loew)",
