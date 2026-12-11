@@ -208,7 +208,7 @@ CELERY_REDIS_RESULT_BACKEND_DB_NUM = 3
 # serves /static/ from STATIC_ROOT (/app/static-collected,
 # upstream's setting) with DEBUG off, replacing
 # `runserver --insecure`. The compose web command runs
-# collectstatic into the static-collected volume before starting
+# a clean collectstatic in the container's own volume before starting
 # gunicorn, so a fresh host needs no manual static step and no
 # host web server configuration. WhiteNoise sits directly after
 # HostsRequestMiddleware (which must stay first) and before the
@@ -226,9 +226,7 @@ _MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 MIDDLEWARE = _MIDDLEWARE
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"
-    },
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 WHITENOISE_MAX_AGE = 3600
 WHITENOISE_IMMUTABLE_FILE_TEST = r"(\.|-)[0-9a-f]{8,}\.[^/]+$"
@@ -251,11 +249,8 @@ for _engine in _sefaria_settings.TEMPLATES:
     _OTZAR_TEMPLATES.append(_engine)
 TEMPLATES = _OTZAR_TEMPLATES
 
-# Locale catalogs: upstream's ../locale plus the site package's
-# own catalogs (sites/otzar/locale/{en,he}).
-LOCALE_PATHS = tuple(_sefaria_settings.LOCALE_PATHS) + (
-    str(_REPO_ROOT / "sites" / "otzar" / "locale"),
-)
+# Django gives the first matching catalog priority for shared msgids.
+LOCALE_PATHS = (str(_REPO_ROOT / "sites" / "otzar" / "locale"),) + tuple(_sefaria_settings.LOCALE_PATHS)
 
 # Block 6: printed-edition PDF store, mounted read-only by compose
 # at /app/otzar-pdfs and served by sites/otzar/pdfs.py.

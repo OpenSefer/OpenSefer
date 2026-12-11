@@ -7,7 +7,6 @@ from django.urls import path, re_path
 from django.views.generic import RedirectView
 
 import reader.views as reader_views
-
 from sites.otzar import views as otzar_views
 
 # Page-title suffixes need no hook here: reader.views.get_page_title

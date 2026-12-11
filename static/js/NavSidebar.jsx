@@ -1225,17 +1225,23 @@ const IconLink = ({ text, url, icon, openInNewTab }) => (
 // the Download Text module from /pdfs/index.json (sites/otzar/
 // pdfs.py + views.pdf_editions_index). This replaces the retired
 // static/otzar/pdf-link.js, which injected the same block into the
-// DOM with a MutationObserver and a URL poll. The index is fetched
-// once per page load and shared; a book with no PDF, or any fetch
-// failure, renders nothing. Only the book page asks for the block
+// DOM with a MutationObserver and a URL poll. Share pending and
+// successful requests. A failed request hides the block and allows
+// the next book to retry. Only the book page asks for the block
 // (BookPage passes showPdfEdition); the reader About panel's
 // DownloadVersions module does not.
 let otzarPdfIndexPromise = null;
 const otzarPdfIndex = () => {
   if (!otzarPdfIndexPromise) {
     otzarPdfIndexPromise = fetch('/pdfs/index.json')
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+      .then((response) => {
+        if (!response.ok) throw new Error(`PDF index returned ${response.status}`);
+        return response.json();
+      })
+      .catch(() => {
+        otzarPdfIndexPromise = null;
+        return null;
+      });
   }
   return otzarPdfIndexPromise;
 };
@@ -1265,22 +1271,25 @@ const otzarPdfSize = (bytes) => {
 };
 
 const PdfEdition = ({ sref }) => {
-  const [entry, setEntry] = useState(null);
+  const [index, setIndex] = useState(null);
   useEffect(() => {
     let live = true;
     otzarPdfIndex().then((map) => {
-      if (live) setEntry(otzarPdfLookup(map, sref));
+      if (live) setIndex(map);
     });
     return () => {
       live = false;
     };
   }, [sref]);
+  const entry = otzarPdfLookup(index, sref);
   const url = entry && (typeof entry === 'string' ? entry : entry.url);
   if (!url) return null;
   const he = Sefaria.interfaceLang === 'hebrew';
   const meta = [];
   if (entry.pages) {
-    meta.push(`${entry.pages.toLocaleString(he ? 'he' : 'en')} ${he ? OTZAR_PDF_LABELS.pages.he : OTZAR_PDF_LABELS.pages.en}`);
+    meta.push(
+      `${entry.pages.toLocaleString(he ? 'he' : 'en')} ${he ? OTZAR_PDF_LABELS.pages.he : OTZAR_PDF_LABELS.pages.en}`
+    );
   }
   if (entry.bytes) meta.push(otzarPdfSize(entry.bytes));
   return (

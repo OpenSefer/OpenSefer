@@ -1,7 +1,7 @@
 # OpenSefer overrides for upstream msgids that carry the
 # "Sefaria" name into page titles / meta descriptions (auth pages,
 # plus the reader's whole-title suffix strings).
-# Wired via LOCALE_PATHS in deploy/local_settings.py — our locale
+# Wired via LOCALE_PATHS in deploy/local_settings.example.py — our locale
 # dir is PREPENDED there, because Django searches LOCALE_PATHS in
 # order and the first catalog carrying a msgid wins: upstream's own
 # settings already list their project locale dir, so an appended
@@ -42,18 +42,18 @@ msgstr "מנותק | OpenSefer"
 #: reader/views.py get_page_title() builds library suffixes from
 #: LIBRARY_NAME (site_settings.py) directly. The three legacy msgids
 #: below stay for other templates that still carry them (e.g. static
-#: home page title); the topic whole-title case uses the
+#: home page title); both topic title forms use the
 #: "Texts from %(library_name)s" msgid at the end of this file.
 msgid "Sefaria: a Living Library of Jewish Texts Online"
 msgstr "OpenSefer"
 
 msgid "Texts from the Sefaria Library"
-msgstr "מקורות מתוך OpenSefer"
+msgstr "מקורות מתוך ספריית OpenSefer"
 
 msgid "Sefaria Library"
 msgstr "OpenSefer"
 
-#: reader/views.py get_page_title() — topic whole-title case.
+#: reader/views.py get_page_title() — named and standalone topic titles.
 #, python-format
 msgid "Texts from %(library_name)s"
-msgstr "מקורות מתוך %(library_name)s"
+msgstr "מקורות מתוך ספריית %(library_name)s"

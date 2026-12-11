@@ -57,6 +57,30 @@ voices key (`sefaria/hosts.py` indexes it unguarded).
 `DEBUG` comes from the environment and defaults to false
 (section 8).
 
+#### Upgrading an existing installation
+
+Pulling the branch leaves the ignored `sefaria/local_settings.py`
+untouched. Back up that file privately alongside the revision it
+belongs to. Before starting the new web service, merge these changes
+from `deploy/local_settings.example.py` while keeping host-specific
+settings and secrets.
+
+- Remove the entire `sites.otzar.middleware.OtzarThemeMiddleware`
+  registration. The module has been deleted. Copy the new WhiteNoise
+  middleware, storage and caching block. Reserve `/app/static-collected`
+  exclusively for generated assets. Startup clears that directory.
+- Remove the old `LOGGING` and `structlog.configure` overrides so
+  the shared configuration scrubs request URLs. Put the site locale
+  directory first in `LOCALE_PATHS`.
+- Rebuild the image with
+  `docker compose -f deploy/docker-compose.otzar.yml build web`
+  to install WhiteNoise. Rebuild the bundles and recreate node and web as described in section 2.4.
+
+The site ships compiled catalogs. When editing translations, regenerate
+and commit the corresponding `django.mo` alongside `django.po`. For
+Hebrew, run `msgfmt --check-format sites/otzar/locale/he/LC_MESSAGES/django.po -o sites/otzar/locale/he/LC_MESSAGES/django.mo`
+on a development host with GNU gettext installed.
+
 ### 2.3 Compose file
 
 `deploy/docker-compose.otzar.yml`, run from the repo root:
@@ -71,8 +95,8 @@ port (`127.0.0.1:8090:8000`). The checkout mounts at `/app`;
 book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
 `OTZAR_PDF_HOST_DIR` (defaults `../../otzar-data`,
 `../../otzar-pdfs`). There is no chatbot service or env file.
-The web command runs `collectstatic` into the
-`static-collected` volume and then starts gunicorn, so the
+The web command collects statics into a private volume
+before starting gunicorn, so the
 stack serves pages and statics with `DEBUG=false` and no host
 web-server static configuration (section 8). Put a reverse
 proxy in front of the localhost port for public exposure; the
@@ -100,10 +124,20 @@ docker compose -f deploy/docker-compose.otzar.yml run --rm node \
   sh -c "npm ci && npm run build-prod"
 ```
 
-Run this before first start and after any JS change, then
-restart web (`docker compose -f deploy/docker-compose.otzar.yml
-up -d web`) so its startup `collectstatic` picks up the new
-bundles. The production webpack build is memory-hungry; give
+Build before the first start and after any JS change. On first
+start, bring up the stack as in section 2.3. On a running stack,
+after a successful build, run
+
+```sh
+docker compose -f deploy/docker-compose.otzar.yml up -d --no-deps --force-recreate node web
+```
+
+Changes to the bind mount alone do not trigger recreation. Node must
+reload the server bundle and web must collect the new client bundles
+and reload webpack metadata. Check both services' logs and verify a
+rendered page loads the new client bundle with HTTP 200.
+
+The production webpack build is memory-hungry; give
 the host several GB of free RAM (or swap) for the build,
 separate from the running stack's footprint.
 
@@ -429,8 +463,8 @@ all: the compose web command runs `collectstatic` and then
 gunicorn (`sefaria.wsgi:application`, 2 workers by default,
 tunable with `WEB_WORKERS`, 4 threads each, 120s timeout), and
 WhiteNoise middleware serves `/static/` from `STATIC_ROOT`
-(`/app/static-collected`, the `static-collected` compose
-volume). This replaced `runserver --insecure` on 2026-12-11
+(`/app/static-collected`, an anonymous volume private to web).
+This replaced `runserver --insecure` on 2026-12-11
 (layer-hack retirement item 7). It is self-contained: a fresh
 host following section 2 gets working statics with `DEBUG=false`
 and no host web-server configuration; the reverse proxy in
@@ -438,7 +472,7 @@ front of `127.0.0.1:8090` needs no `/static/` location.
 
 How statics flow:
 
-1. `collectstatic --noinput` runs on every web start, before
+1. `collectstatic --noinput --clear` runs on every web start, before
    gunicorn binds the port, copying `static/`, the
    design-system package, and every installed app's `static/`
    (Django admin included) into the volume and
@@ -448,12 +482,11 @@ How statics flow:
    rewriting: template URLs already carry a content hash
    (`?v=...`), webpack bundles carry a hash in the filename,
    and CSS references absolute `/static/` paths.
-2. After changing anything under `static/` or rebuilding the
-   JS bundles (section 2.4), restart web so `collectstatic`
-   re-runs. A file deleted from `static/` stays in the volume
-   until a clean collect; run
-   `docker compose -f deploy/docker-compose.otzar.yml run --rm web python manage.py collectstatic --noinput --clear`
-   and restart web to drop stale files.
+2. For CSS or image changes, run
+   `docker compose -f deploy/docker-compose.otzar.yml restart web`.
+   For JS changes, follow section 2.4. A clean collection removes
+   stale compressed variants and deleted assets before Gunicorn
+   starts. Expect a brief interruption on a single web instance.
 3. Caching: files whose names carry a content hash (the
    webpack bundles) are served `immutable` with a ten-year
    max-age; everything else gets a one-hour max-age and
@@ -465,16 +498,26 @@ How statics flow:
    bound to localhost behind the reverse proxy.
 5. Template caching is on with DEBUG off. Template edits need a
    restart to show.
-6. Error mail goes to `ADMINS` (`OTZAR_ADMIN_EMAIL`). Set a real
-   address or errors go nowhere.
+6. Monitor `docker compose -f deploy/docker-compose.otzar.yml logs web`
+   for errors. This deployment logs to the console only. Setting
+   `ADMINS` alone does not enable error mail. Gunicorn uses
+   `ScrubbingLogger` and structlog uses `decompose_request_info`
+   to redact API keys in request URLs.
 
-Rollback: restore the previous web `command` in
-`deploy/docker-compose.otzar.yml`
-(`["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]`),
-remove the WhiteNoise block from `sefaria/local_settings.py`
-(or restore the pre-change copy of that file), and recreate
-web. The `static-collected` volume and the `whitenoise` pin in
-`requirements.txt` are harmless leftovers under runserver.
+### Rollback
+
+For a server-only rollback, keep the current operator settings and
+remove just the WhiteNoise middleware, storage and caching block.
+Replace the web command in `deploy/docker-compose.otzar.yml` with
+`["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]`
+and run `docker compose -f deploy/docker-compose.otzar.yml up -d --no-deps --force-recreate web`.
+Keep the localhost port binding. Use this development server only
+temporarily.
+
+Restore the old operator file only with its matching code revision.
+It imports the deleted theme middleware. For a full rollback, restore
+the matching checkout and settings together, rebuild the image and
+bundles, and recreate node and web as in section 2.4.
 
 ## 9. Reindex procedure (full)
 

@@ -247,7 +247,10 @@ def get_page_title(base_title, module, page_type=""):
     library_name = library_names.get(lang) or library_names.get("en") or "Sefaria Library"
     suffixes = {
         PageTypes.HOME: {"voices": "Voices on Sefaria", "library": library_name},
-        PageTypes.TOPIC: {"voices": "Sheets from Voices on Sefaria", "library": f"Texts from {library_name}"},
+        PageTypes.TOPIC: {
+            "voices": "Sheets from Voices on Sefaria",
+            "library": _("Texts from %(library_name)s") % {"library_name": library_name},
+        },
         PageTypes.COLLECTIONS: {"voices": "Voices on Sefaria"},
         PageTypes.COLLECTION: {"voices": "Voices on Sefaria Collection"},
         "default": {"voices": "Voices on Sefaria", "library": library_name},
@@ -267,12 +270,6 @@ def get_page_title(base_title, module, page_type=""):
     if base_title:
         return _("%(title)s | %(suffix)s") % {"title": base_title, "suffix": suffix}
     if module == "library":
-        # Whole-title case: the suffix is already the site's own name
-        # (or, for topic pages, its localized "Texts from ..." form),
-        # so it is returned as built, not passed through gettext as a
-        # msgid the way the old hardcoded Sefaria suffixes were.
-        if page_type == PageTypes.TOPIC:
-            return _("Texts from %(library_name)s") % {"library_name": library_name}
         return suffix
     return _(suffix)
 

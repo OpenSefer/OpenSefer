@@ -4,6 +4,8 @@ import os.path
 
 from django.utils.translation import gettext_lazy as _
 
+from sefaria.system.logging import decompose_request_info
+
 
 def relative_to_abs_path(*x):
     return os.path.join(os.path.dirname(os.path.realpath(__file__)), *x)
@@ -293,6 +295,7 @@ import structlog
 structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
+        decompose_request_info,
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
@@ -308,21 +311,13 @@ structlog.configure(
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}
-    },
-    "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "standard"}
-    },
+    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
     "root": {
         "handlers": ["console"],
-        "level": "DEBUG"
-        if os.getenv("DEBUG", "").strip().lower() in ("1", "true", "yes", "on")
-        else "INFO",
+        "level": "DEBUG" if os.getenv("DEBUG", "").strip().lower() in ("1", "true", "yes", "on") else "INFO",
     },
-    "loggers": {
-        "django": {"handlers": ["console"], "level": "INFO", "propagate": False}
-    },
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
 CACHES = {

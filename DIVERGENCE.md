@@ -39,7 +39,7 @@ throughout, unless the entry says otherwise.
 | `semantic_search/models.py` | Both `VectorField` dimensions change 1536 to 1024 (`SemanticTextChunk`, `Vector`). | bge-m3 emits 1024-dim vectors. | 6, commit `626728019` |
 | `semantic_search/sql/schema.sql` | `vector(1536)` becomes `vector(1024)`. The `chunking_schemes` and `embedding_models` lookup descriptions now name the Otzar section chunker and bge-m3. | Same reason. The lookup rows must describe what actually runs. | 6, commit `626728019` |
 | `static/js/sefaria/sefaria.js` | `getDescriptions` guards the index lookup: `d[(Sefaria.index(keyName) || {}).collectiveTitle]`. One line, at line 2248. | A missing index threw on the first render of a connections panel. A missing index now falls through to the other fallbacks. No behaviour change when the data resolves. | 6, commit `3648bbec6` |
-| `reader/views.py` | `get_page_title` builds library suffixes from `SITE_SETTINGS["LIBRARY_NAME"]` in the active language (home/default: the library name alone; topic: `Texts from <library name>`, localized whole-title form via the `Texts from %(library_name)s` msgid). Voices suffixes unchanged. | Retires the `sites/otzar/titles.py` monkey-patch wrapper; tab titles brand from site settings, no string rewriting. | Layer-hack retirement item 4, 2026-12-11 |
+| `reader/views.py` | `get_page_title` builds library suffixes from `SITE_SETTINGS["LIBRARY_NAME"]` in the active language (home/default: the library name alone; topic: `Texts from <library name>`, localized for both named and standalone topics via the `Texts from %(library_name)s` msgid). Voices suffixes unchanged. | Retires the `sites/otzar/titles.py` monkey-patch wrapper; tab titles brand from site settings, no string rewriting. | Layer-hack retirement item 4, 2026-12-11 |
 | `templates/base.html` | Native OpenSefer head block: pre-paint display-mode stamp + ground style immediately after `<head>`; `otzar.css` link and deferred `load-otzar-css.js` script before `</head>`, URLs content-hash versioned by the `sefaria_tags` `{% static %}` tag. | Retires the `sites/otzar/middleware.py` response-rewrite middleware and its manual `_LOADER_VERSION` cache-buster; same order, same FOUC contract. | Layer-hack retirement items 1 + 3, 2026-12-11 |
 | `reader/views.py` | `initialSettings.biLayout` defaults to `heLeft` (Hebrew left, English right) instead of `stacked`; the `biLayout` cookie a visitor sets still overrides and persists. `chatbot_access_props` always returns disabled and mints no chatbot token. | Decision D2 (side-by-side default for every visitor) and D1 (assistant out of this fork), 2026-12-10. | 5 / 2 |
 | `static/js/ReaderApp.jsx` | Fallback `initialSettings.biLayout` is `heLeft`, matching the server default. | Same D2 decision; the fallback must not reintroduce stacked. | 5 |
@@ -47,13 +47,13 @@ throughout, unless the entry says otherwise.
 | `static/js/NavSidebar.jsx` | Donation/catalogue sidebar modules removed; About module replaced with OpenSefer text; Learning Schedules composed as unlinked text from `static/js/parashah-ranges.json`. Marker `otzar-navsidebar-override-v5`. `PdfEdition` renders the printed-edition PDF download block natively inside the Download Text module from `/pdfs/index.json` (book page only, via `showPdfEdition` from `BookPage.jsx`). | Layer webpack wrapper landed as a native edit; `PdfEdition` retires the `static/otzar/pdf-link.js` DOM-injection script (MutationObserver + URL poll). | 5; layer-hack retirement item 3, 2026-12-11 |
 | `static/js/Misc.jsx` | `DonateLink` renders nothing. Marker `otzar-misc-override-v1`. | Removal, not retargeting (owner ruling 2026-11-11). | 5 |
 | `static/js/common/DropdownMenu.jsx` | System/Light/Dark display-mode toggle under the language toggle (`otzar-color-mode` localStorage contract). Marker `otzar-dropdownmenu-override-v1`. | Layer wrapper landed natively. | 5 |
-| `static/js/sefaria/i18n/interface/en.json`, `static/js/sefaria/i18n/interface/he.json` | `header.about_sefaria` carries the plain About value (`About` / `אודות`, the `common.about` text); `sefaria.sefaria_a_living_library_of_jewish_texts` is `OpenSefer`; `sefaria.texts_from_the_sefaria_library` names OpenSefer; `otzar.display_mode`, `otzar.display_mode_system`, `otzar.display_mode_light`, `otzar.display_mode_dark` added. `static/js/sefaria/strings.js` is unmodified upstream (no runtime mutation, no marker). | Values live in the i18n source JSON, retiring the runtime map mutation in `strings.js` (marker `otzar-strings-override-v3`). The `.po` catalog shadowing in `sites/otzar/locale/` is unchanged. | 5; layer-hack retirement item 5, 2026-12-11 |
+| `static/js/sefaria/i18n/interface/en.json`, `static/js/sefaria/i18n/interface/he.json` | `header.about_sefaria` carries the plain About value (`About` / `אודות`, the `common.about` text); `sefaria.sefaria_a_living_library_of_jewish_texts` is `OpenSefer`; `sefaria.texts_from_the_sefaria_library` names OpenSefer; `otzar.display_mode`, `otzar.display_mode_system`, `otzar.display_mode_light`, `otzar.display_mode_dark` added. `static/js/sefaria/strings.js` is unmodified upstream (no runtime mutation, no marker). | Values live in the i18n source JSON, retiring the runtime map mutation in `strings.js` (marker `otzar-strings-override-v3`). The operator template gives `sites/otzar/locale/` precedence over upstream translations. | 5; layer-hack retirement item 5, 2026-12-11 |
 | `sefaria/system/context_processors.py` | `chatbot_user_token` never emits a chatbot script URL. | D1: no assistant service is configured and nothing may call one; upstream's fallback loads Sefaria's hosted bundle. | 2 |
 | `semantic_search/tests/semantic_search_test.py` | Mock vectors 1536 to 1024. | Local bge-m3 dimension; mocks must match the schema. | 6 follow-up |
 | `static/js/SettingsPage.jsx` | Library Assistant toggle row and its state removed from the account tab. | D1: assistant gated off; settings UI must not offer it. | 5 follow-up |
 | `.gitignore` | Env files ignored; vendored ES plugin zips/jars excepted from `*.zip`/`*.jar`. | Secrets stay out; plugin provisioning is tracked. | 2 |
-| `sefaria/settings.py` | The broken upstream `LOGGING` block (it referenced `sefaria.utils.log.RequireDebugTrue` and `sefaria.utils.log.ErrorTypeFilter`, neither of which exists; that module is entirely commented out) is replaced with the console JSON `LOGGING` dict plus the explicit `structlog.configure` (JSON renderer) that used to live as an override in `deploy/local_settings.example.py`. Root level reads the `DEBUG` environment variable. A `local_settings` that defines its own `LOGGING`/`structlog.configure` (upstream example, CI) still overrides it. | Django could not boot on the upstream block, so the operator template had to replace `LOGGING` wholesale. The configuration now lives once, upstream, and the template carries no logging override. JSON rendering keeps exception logging cheap; structlog's unconfigured dev renderer cost seconds per logged exception. | Layer-hack retirement item 9, 2026-12-11 |
-| `requirements.txt` | Adds `whitenoise==6.12.0` (appended with the other post-pip-compile additions). `gunicorn==23.0.0` was already pinned upstream. | WhiteNoise serves `/static/` under gunicorn with `DEBUG=false`, replacing `runserver --insecure`. The middleware/storage configuration lives in the operator template (`deploy/local_settings.example.py`), and the compose web command runs `collectstatic` into the `static-collected` volume before starting gunicorn (`RUNBOOK.md` section 8). No host web-server static configuration is needed on a fresh host. | Layer-hack retirement item 7, 2026-12-11 |
+| `sefaria/settings.py` | The broken upstream `LOGGING` block (it referenced `sefaria.utils.log.RequireDebugTrue` and `sefaria.utils.log.ErrorTypeFilter`, neither of which exists; that module is entirely commented out) is replaced with the console JSON `LOGGING` dict plus the explicit `structlog.configure` (JSON renderer) that used to live as an override in `deploy/local_settings.example.py`. The request processor `decompose_request_info` scrubs API keys before rendering. Root level reads the `DEBUG` environment variable. A `local_settings` that defines its own `LOGGING`/`structlog.configure` (upstream example, CI) still overrides it. | Django could not boot on the upstream block, so the operator template had to replace `LOGGING` wholesale. The configuration now lives once, upstream, and the template carries no logging override. JSON rendering keeps exception logging cheap; structlog's unconfigured dev renderer cost seconds per logged exception. | Layer-hack retirement item 9, 2026-12-11 |
+| `requirements.txt` | Adds `whitenoise==6.12.0` (appended with the other post-pip-compile additions). `gunicorn==23.0.0` was already pinned upstream. | WhiteNoise serves `/static/` under gunicorn with `DEBUG=false`, replacing `runserver --insecure`. The middleware/storage configuration lives in the operator template (`deploy/local_settings.example.py`), and the compose web command runs `collectstatic --clear` into a private volume before starting gunicorn (`RUNBOOK.md` section 8). No host web-server static configuration is needed on a fresh host. | Layer-hack retirement item 7, 2026-12-11 |
 
 ### 1.2 Brand surfaces (replaced in place)
 
@@ -141,9 +141,9 @@ Notes on the new files:
   `static/js/NavSidebar.jsx` from `/pdfs/index.json`; no
   MutationObserver, URL poll, or DOM injection remains, and
   `templates/base.html` no longer loads the script.
-- The `.mo` catalogs are byte-identical to the layer files. They
-  were regenerated from the `.po` files with `compilemessages`.
-  Never hand-edit a `.mo` file.
+- Commit compiled `.mo` catalogs alongside their `.po` sources.
+  The Hebrew catalog now includes the localized topic suffix
+  shared by named and standalone topic titles (RUNBOOK.md §2.2).
 - `data/README.md` differs from the layer copy only in the stale
   path fix: `markup-to-html.py` is cited at its real path,
   `data/automation/markup_to_html.py`.
@@ -267,7 +267,7 @@ These are open. They are not silent defaults.
 8. Resolved 2026-12-11 (item 7): `DEBUG` defaults false in the
    operator template, and statics no longer need
    `runserver --insecure`. The compose web service runs
-   `collectstatic` into the `static-collected` volume and then
+   `collectstatic --clear` into a private volume and then
    gunicorn; WhiteNoise middleware (configured in the operator
    template) serves `/static/` from `STATIC_ROOT`
    (`RUNBOOK.md` section 8). The web port stays bound to
@@ -369,7 +369,7 @@ carried, with a reason), **Pending** (a later phase carries it),
 | `sites/otzar/categories.py` | Reimplemented | `sites/otzar/categories.py` (Phase 1). Kabbalah and Mussar only. |
 | `sites/otzar/locale/en/LC_MESSAGES/django.mo` | Reimplemented | Regenerated from the `.po` file. Byte-identical to the layer file. |
 | `sites/otzar/locale/en/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/en/LC_MESSAGES/django.po` (Phase 1). |
-| `sites/otzar/locale/he/LC_MESSAGES/django.mo` | Reimplemented | Regenerated from the `.po` file. Byte-identical to the layer file. |
+| `sites/otzar/locale/he/LC_MESSAGES/django.mo` | Reimplemented | Regenerated with the localized OpenSefer topic suffix. |
 | `sites/otzar/locale/he/LC_MESSAGES/django.po` | Reimplemented | `sites/otzar/locale/he/LC_MESSAGES/django.po` (Phase 1). |
 | `sites/otzar/middleware.py` | Dropped | Retired 2026-12-11 (item 1): theme head block is native in `templates/base.html`, content-hash static versioning, no response rewrite. Supersedes the manual cache-bump lane. |
 | `sites/otzar/pdfs.py` | Reimplemented | `sites/otzar/pdfs.py` (Phase 1). |
@@ -408,6 +408,11 @@ Nothing is silently left behind. Count: 112 layer files, 112 rows
 above.
 
 ## 8. Verification record
+
+The staging results below predate the PR #9 review fixes. The current
+Compose deployment collects into a private volume on every start and
+uses the Gunicorn API key scrubber. The operator template now puts
+OpenSefer translations first. See RUNBOOK.md §§2 and 8 for deployment.
 
 ### 2026-12-11 layer-hack retirement item 7 (staging, live)
 
