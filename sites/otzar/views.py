@@ -50,16 +50,18 @@ def _home_shelves(lang):
                 continue
             author = ""
             try:
-                authors = library.get_index(title).contents().get("authors") or []
+                index = library.get_index(title)
+                author_objects = index.author_objects()
+                if author_objects:
+                    author = author_objects[0].get_primary_title(lang) or ""
+                if not author:
+                    authors = index.contents().get("authors") or []
+                    if authors:
+                        first = authors[0]
+                        if isinstance(first, dict):
+                            author = first.get(lang) or first.get("en") or first.get("he") or ""
             except Exception:
-                authors = []
-            if authors:
-                author = (
-                    authors[0].get(lang)
-                    or authors[0].get("en")
-                    or authors[0].get("he")
-                    or ""
-                )
+                author = ""
             books.append(
                 {
                     "title": title,

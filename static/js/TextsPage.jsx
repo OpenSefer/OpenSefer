@@ -177,7 +177,7 @@ const Dedication = () => {
   }
 
   useEffect(() => {
-    if (!dedicationData) {
+    if (!dedicationData && typeof google !== 'undefined' && google.charts) {
       google.charts.load('current');
       google.charts.setOnLoadCallback(get_google_sheet_data);
     }
