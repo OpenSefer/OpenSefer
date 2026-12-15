@@ -102,6 +102,23 @@ web-server static configuration (section 8). Put a reverse
 proxy in front of the localhost port for public exposure; the
 proxy needs no `/static/` location of its own.
 
+On every web start, before collectstatic, the web command runs
+`deploy/ensure_mongo_indices.py`, which creates the Mongo indexes
+`sefaria.system.database.ensure_indices()` defines. This is load-
+bearing, not cosmetic: nothing else in startup or deploy ever ran
+that function, so a restored or fresh database silently had almost
+no indexes and every link lookup was a full collection scan
+(2026-12-15: a search reindex was on an 8-12 day ETA and
+`/api/links` scanned all 393k links per request; creating the
+indexes sped the reindex up ~150x). The script is idempotent
+(~0.25s when the indexes already exist), waits a bounded time for
+Mongo to accept connections, and is fail-open: failures are logged
+with an `[ensure-mongo-indices]` prefix in the web container log
+and startup continues. If pages or search are mysteriously slow
+after a database restore, check that log line first. Run it
+manually any time with
+`docker compose -f deploy/docker-compose.otzar.yml exec web python deploy/ensure_mongo_indices.py`.
+
 Host prerequisite: Elasticsearch wants `vm.max_map_count`
 1048576, and this is not warning-only: below the minimum it
 refuses to start on the bootstrap check. Raise it on the host
@@ -171,6 +188,11 @@ placeholder collection makes the database durable):
 docker compose -f deploy/docker-compose.otzar.yml exec db \
   mongo --quiet --eval 'db.getSiblingDB("sefaria").createCollection("_init")'
 ```
+
+(The web startup step `deploy/ensure_mongo_indices.py` also does
+this placeholder creation and then builds all defined Mongo
+indexes, so on a stack brought up through compose this manual step
+is belt-and-braces; keep it for setups that start Mongo alone.)
 
 Then apply the Django migrations (auth, sessions, remote config,
 and the other ORM-backed apps):
