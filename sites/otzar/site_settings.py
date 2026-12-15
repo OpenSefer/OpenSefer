@@ -17,6 +17,26 @@
 # which starves the stock library page's learning-schedules sidebar.
 SITE_SETTINGS = {
     "TORAH_SPECIFIC": True,
+    # Calendar modules disabled on this site (names from
+    # sefaria.utils.calendars.CALENDAR_MODULES). These have no schedule
+    # data here and/or point at works this library does not host, so
+    # they only produced empty items and per-request log errors
+    # (2026-12-15). Disabled modules are not called at all. To
+    # re-enable one when its text/data lands, remove its name here.
+    # Enabled: parashat_hashavua_and_haftara, daily_929, tanakh_yomi.
+    "DISABLED_CALENDAR_ITEMS": [
+        "daf_yomi",
+        "daily_mishnayot",
+        "daily_rambam",
+        "daily_rambam_three",
+        "daf_weekly",
+        "halakhah_yomit",
+        "arukh_hashulchan",
+        "tikkunei_yomi",
+        "hok_leyisrael",
+        "tanya_yomi",
+        "yerushalmi_yomi",
+    ],
     "LIBRARY_ASSISTANT_ENABLED": False,
     "SITE_NAME": {"en": "OpenSefer", "he": "OpenSefer"},
     "LIBRARY_NAME": {
