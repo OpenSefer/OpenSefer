@@ -541,6 +541,19 @@ It imports the deleted theme middleware. For a full rollback, restore
 the matching checkout and settings together, rebuild the image and
 bundles, and recreate node and web as in section 2.4.
 
+### Calendar modules
+
+Learning-schedule calendar items come from the registry in
+`sefaria/utils/calendars.py` (`CALENDAR_MODULES`). A module named in
+`DISABLED_CALENDAR_ITEMS` in `sites/otzar/site_settings.py` is not
+called at all — no schedule query, no log noise. OpenSefer disables
+the modules whose works it does not host or whose schedule data it
+does not have (Daf Yomi, Daily Mishnah/Rambam, Daf a Week, Halakhah
+Yomit, Arukh HaShulchan, Tikkunei Zohar, Chok LeYisrael, Tanya,
+Yerushalmi), keeping Parashat Hashavua, 929 and Tanakh Yomi. When a
+work and its schedule data land, re-enable its module by removing
+its name from that setting; no code change is needed.
+
 ## 9. Reindex procedure (full)
 
 Use this after a data restore, a schema change, or a bulk load.

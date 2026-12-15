@@ -43,3 +43,43 @@ class Test_daf_yomi:
 class Test_this_weeks_parasha:
     pass
     # c.this_weeks_parasha()
+
+
+class Test_disabled_calendar_items:
+    def test_disabled_modules_are_skipped(self, monkeypatch):
+        """Modules named in DISABLED_CALENDAR_ITEMS must not be called."""
+        called = []
+
+        def fake(name):
+            def module(datetime_obj, diaspora=True, custom=None):
+                called.append(name)
+                return [{"title": {"en": name}}]
+            return module
+
+        monkeypatch.setattr(
+            c, "CALENDAR_MODULES",
+            (("kept_module", fake("kept_module")),
+             ("disabled_module", fake("disabled_module"))),
+        )
+        monkeypatch.setitem(c.SITE_SETTINGS, "TORAH_SPECIFIC", True)
+        monkeypatch.setitem(
+            c.SITE_SETTINGS, "DISABLED_CALENDAR_ITEMS", ["disabled_module"]
+        )
+        items = c.get_all_calendar_items(date(2026, 12, 15))
+        assert called == ["kept_module"]
+        assert [item["title"]["en"] for item in items] == ["kept_module"]
+
+    def test_no_disabled_setting_calls_everything(self, monkeypatch):
+        called = []
+
+        def module(datetime_obj, diaspora=True, custom=None):
+            called.append(True)
+            return []
+
+        monkeypatch.setattr(c, "CALENDAR_MODULES", (("only_module", module),))
+        monkeypatch.setitem(c.SITE_SETTINGS, "TORAH_SPECIFIC", True)
+        monkeypatch.delitem(
+            c.SITE_SETTINGS, "DISABLED_CALENDAR_ITEMS", raising=False
+        )
+        assert c.get_all_calendar_items(date(2026, 12, 15)) == []
+        assert called == [True]

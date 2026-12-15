@@ -462,24 +462,39 @@ def yerushalmi_yomi(datetime_obj):
     return yerushalmi_items
 
 
+# Ordered registry of calendar modules: stable name -> callable taking
+# (datetime_obj, diaspora, custom). A site disables a module by listing
+# its name in SITE_SETTINGS["DISABLED_CALENDAR_ITEMS"]; disabled modules
+# are not called at all (no database queries, no log noise). Removing a
+# name from that setting re-enables the module; no code change needed.
+CALENDAR_MODULES = (
+    ("parashat_hashavua_and_haftara",
+     lambda dt, diaspora, custom: parashat_hashavua_and_haftara(dt, diaspora=diaspora, custom=custom)),
+    ("daf_yomi", lambda dt, diaspora, custom: daf_yomi(dt)),
+    ("daily_929", lambda dt, diaspora, custom: daily_929(dt)),
+    ("daily_mishnayot", lambda dt, diaspora, custom: daily_mishnayot(dt)),
+    ("daily_rambam", lambda dt, diaspora, custom: daily_rambam(dt)),
+    ("daily_rambam_three", lambda dt, diaspora, custom: daily_rambam_three(dt)),
+    ("daf_weekly", lambda dt, diaspora, custom: daf_weekly(dt)),
+    ("halakhah_yomit", lambda dt, diaspora, custom: halakhah_yomit(dt)),
+    ("arukh_hashulchan", lambda dt, diaspora, custom: arukh_hashulchan(dt)),
+    ("tanakh_yomi", lambda dt, diaspora, custom: tanakh_yomi(dt)),
+    ("tikkunei_yomi", lambda dt, diaspora, custom: tikkunei_yomi(dt)),
+    ("hok_leyisrael", lambda dt, diaspora, custom: hok_leyisrael(dt, diaspora=diaspora)),
+    ("tanya_yomi", lambda dt, diaspora, custom: tanya_yomi(dt)),
+    ("yerushalmi_yomi", lambda dt, diaspora, custom: yerushalmi_yomi(dt)),
+)
+
+
 def get_all_calendar_items(datetime_obj, diaspora=True, custom="sephardi"):
     if not SITE_SETTINGS["TORAH_SPECIFIC"]:
         return []
+    disabled = set(SITE_SETTINGS.get("DISABLED_CALENDAR_ITEMS") or ())
     cal_items = []
-    cal_items += parashat_hashavua_and_haftara(datetime_obj, diaspora=diaspora, custom=custom)
-    cal_items += daf_yomi(datetime_obj)
-    cal_items += daily_929(datetime_obj)
-    cal_items += daily_mishnayot(datetime_obj)
-    cal_items += daily_rambam(datetime_obj)
-    cal_items += daily_rambam_three(datetime_obj)
-    cal_items += daf_weekly(datetime_obj)
-    cal_items += halakhah_yomit(datetime_obj)
-    cal_items += arukh_hashulchan(datetime_obj)
-    cal_items += tanakh_yomi(datetime_obj)
-    cal_items += tikkunei_yomi(datetime_obj)
-    cal_items += hok_leyisrael(datetime_obj, diaspora=diaspora)
-    cal_items += tanya_yomi(datetime_obj)
-    cal_items += yerushalmi_yomi(datetime_obj)
+    for name, module in CALENDAR_MODULES:
+        if name in disabled:
+            continue
+        cal_items += module(datetime_obj, diaspora, custom)
     cal_items = [item for item in cal_items if item]
     return cal_items
 
