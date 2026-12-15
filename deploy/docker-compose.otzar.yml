@@ -28,14 +28,36 @@ services:
       context: ..
       dockerfile: Dockerfile
     working_dir: /app
-    # DEBUG defaults to false in the operator template, and
-    # runserver serves /static/ only under DEBUG. --insecure keeps
-    # statics working behind the localhost-bound reverse proxy
-    # until a whitenoise/proxy static plan replaces it (RUNBOOK.md
-    # section 8). Do not publish this port beyond localhost.
-    command: ["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]
+    # Production server (layer-hack retirement item 7): gunicorn
+    # serves Django and WhiteNoise serves /static/ from
+    # STATIC_ROOT, with DEBUG=false. collectstatic runs on every
+    # web start before workers bind. Clear old compressed variants
+    # even on a restart that reuses the volume (RUNBOOK.md section 8).
+    # Recreate web and node after rebuilding the JS bundles
+    # (section 2.4) to re-collect them. Worker count is tunable
+    # per host with WEB_WORKERS; each worker loads the full
+    # Django app, so raise it only with the RAM to match. The
+    # 120s timeout covers slow reader/search renders; the
+    # gunicorn default of 30s does not. The port stays bound to
+    # localhost behind the host reverse proxy.
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py collectstatic --noinput --clear &&
+        exec gunicorn sefaria.wsgi:application
+        --bind 0.0.0.0:8000
+        --workers ${WEB_WORKERS:-2}
+        --threads 4
+        --timeout 120
+        --logger-class sefaria.system.gunicorn_logger.ScrubbingLogger
+        --access-logfile -
+        --error-logfile -
     volumes:
       - ..:/app
+      # Keep STATIC_ROOT out of the checkout. Give each web container
+      # its own volume so a clean collect cannot wipe another's files.
+      - /app/static-collected
       # Book data and printed-edition PDFs live outside git on the
       # host. Point these at the real directories per deployment.
       - ${OTZAR_DATA_DIR:-../../otzar-data}:/app/otzar-data:ro

@@ -54,6 +54,16 @@ surface each one serves and why it lives at an upstream-relative path):
   icons/library/library-maskable.png  512x512, mark at ~78%
   otzar/logos/otzar-lockup.png   the English lockup, plain PNG
   otzar/logos/otzar-mark.png     512x512 mark (tablet header badge)
+  img/library-logo-english.png        social-image header art
+                                      (sefaria/image_generator.py)
+  img/library-logo-english-white.png  social-image fallback art
+  img/library-logo-hebrew.png         social-image header art, Hebrew
+  img/library-logo-hebrew-white.png   social-image fallback, Hebrew
+
+These 17 files are the whole brand set. There is no second copy
+under sites/otzar/static/: that package is not an installed app,
+so its static/ tree is never served, and the duplicates were
+retired 2026-12-11 (layer-hack retirement item 8).
 
 The header SVGs are real SVGs whose single <image> embeds the lockup
 PNG: the artwork is raster line art, and this keeps it pixel-faithful
@@ -65,8 +75,6 @@ Run: python3 data/build-logos.py   (from the fork repo root)
 import base64
 import io
 import os
-import shutil
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -78,8 +86,14 @@ STATIC = os.path.join(ROOT, "static")
 
 BRONZE = (0xA1, 0x76, 0x29)  # #A17629 — see docstring for the math
 
-LATIN_FONT = "/usr/share/fonts/truetype/noto/NotoSerifDisplay-SemiBold.ttf"
-HEBREW_FONT = "/usr/share/fonts/truetype/noto/NotoSerifHebrew-SemiBold.ttf"
+LATIN_FONT = os.environ.get(
+    "OPENSEFER_LATIN_FONT",
+    "/usr/share/fonts/truetype/noto/NotoSerifDisplay-SemiBold.ttf",
+)
+HEBREW_FONT = os.environ.get(
+    "OPENSEFER_HEBREW_FONT",
+    "/usr/share/fonts/truetype/noto/NotoSerifHebrew-SemiBold.ttf",
+)
 LATIN_TEXT = "OPENSEFER"
 HEBREW_TEXT = "OPENSEFER"  # Latin wordmark in both interfaces
 
@@ -179,6 +193,7 @@ def svg_wrapping(png_im, path):
            f'viewBox="0 0 {w} {h}">'
            f'<image width="{w}" height="{h}" '
            f'href="data:image/png;base64,{b64}"/></svg>')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write(svg)
     print("wrote", os.path.relpath(path, ROOT), f"({len(svg)} bytes)")
@@ -252,16 +267,16 @@ def main():
     save(mark.resize((512, 512), Image.LANCZOS),
          "otzar", "logos", "otzar-mark.png")
 
-    # Both static finders can serve the icon and header assets.
-    shadows = Path(ROOT, "sites/otzar/static")
-    for shadow in shadows.rglob("*"):
-        original = Path(STATIC, shadow.relative_to(shadows))
-        if shadow.is_file() and original.is_file() and shadow.suffix in {".png", ".ico", ".svg"}:
-            shutil.copyfile(original, shadow)
-
+    # --- social-image art (sefaria/image_generator.py) --------------
+    # Header art is the bronze lockup on transparency; the fallback
+    # ("white") variant is the same silhouette in white. Sizes match
+    # the upstream files these replaced.
+    # Source is the 200px lockup, upscaled: that is how the shipped
+    # social art was derived, so regeneration reproduces it exactly
+    # instead of silently changing the artwork.
     for lang, art, regular_size, white_size in (
-        ("english", full_en, (2061, 324), (2086, 328)),
-        ("hebrew", full_he, (2029, 319), (2054, 323)),
+        ("english", lockup_en, (2061, 324), (2086, 328)),
+        ("hebrew", lockup_he, (2029, 319), (2054, 323)),
     ):
         save(art.resize(regular_size, Image.LANCZOS), "img", f"library-logo-{lang}.png")
         white = Image.new("RGBA", white_size, "white")

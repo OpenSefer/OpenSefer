@@ -4,6 +4,8 @@ import os.path
 
 from django.utils.translation import gettext_lazy as _
 
+from sefaria.system.logging import decompose_request_info
+
 
 def relative_to_abs_path(*x):
     return os.path.join(os.path.dirname(os.path.realpath(__file__)), *x)
@@ -260,99 +262,62 @@ SESSION_SERIALIZER = (
 
 LOCALE_PATHS = (relative_to_abs_path("../locale"),)
 
-# A sample logging configuration. The only tangible logging
-# performed by this configuration is to send an email to
-# the site admins on every HTTP 500 error when DEBUG=False.
-# See http://docs.djangoproject.com/en/dev/topics/logging for
-# more details on how to customize your logging configuration.
+# Logging: JSON structured logs to the console; the container log
+# is the log store in this deployment. This block is the only
+# logging configuration: local_settings.py does not override it.
+# (The upstream block it replaces referenced
+# sefaria.utils.log.RequireDebugTrue and
+# sefaria.utils.log.ErrorTypeFilter, neither of which exists --
+# that module is entirely commented out -- so Django could not
+# boot on it, and every deployment had to replace LOGGING
+# wholesale in local_settings.)
+#
+# structlog must be configured explicitly here: its unconfigured
+# default is the dev ConsoleRenderer, whose rich traceback
+# rendering (with locals) costs seconds per logged exception and
+# made every page take ~19s on a corpus missing calendar refs.
+# JSON rendering keeps exception logging cheap.
+#
+# DEBUG itself is set by local_settings (imported below); the root
+# level reads the same environment variable the operator template
+# uses for DEBUG, so the two cannot disagree in that deployment.
+# A local_settings that still defines its own LOGGING or calls
+# structlog.configure (the upstream example and CI files do)
+# overrides this block, as before.
+#
+# To use logging, in any module:
+#   import structlog
+#   logger = structlog.get_logger(__name__)
+#   logger.info("event_name", key=value)
 
-""" to use logging, in any module:
-# import the logging library
 import structlog
 
-# Get an instance of a logger
-logger = structlog.get_logger(__name__)
-
-#log stuff
-logger.critical()
-logger.error()
-logger.warning()
-logger.info()
-logger.debug()
-"""
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        decompose_request_info,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.JSONRenderer(),
+    ],
+    wrapper_class=structlog.stdlib.BoundLogger,
+    logger_factory=structlog.stdlib.LoggerFactory(),
+    cache_logger_on_first_use=True,
+)
 
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "standard": {"format": "%(asctime)s - %(levelname)s %(name)s: %(message)s"},
-        "simple": {"format": "%(levelname)s %(message)s"},
-        "verbose": {"format": "%(asctime)s - %(levelname)s: [%(name)s] %(process)d %(thread)d %(message)s"},
+    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
+    "root": {
+        "handlers": ["console"],
+        "level": "DEBUG" if os.getenv("DEBUG", "").strip().lower() in ("1", "true", "yes", "on") else "INFO",
     },
-    "filters": {
-        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
-        "require_debug_true": {"()": "sefaria.utils.log.RequireDebugTrue"},
-        "exclude_errors": {
-            "()": "sefaria.utils.log.ErrorTypeFilter",
-            "error_types": ["BookNameError"],
-            "exclude": True,
-        },
-        "filter_book_name_errors": {
-            "()": "sefaria.utils.log.ErrorTypeFilter",
-            "error_types": ["BookNameError", "InputError"],
-            "exclude": False,
-        },
-    },
-    "handlers": {
-        "default": {
-            "level": "WARNING",
-            "filters": ["exclude_errors"],
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": relative_to_abs_path("../log/sefaria.log"),
-            "maxBytes": 1024 * 1024 * 5,  # 5 MB
-            "backupCount": 20,
-            "formatter": "verbose",
-        },
-        "book_name_errors": {
-            "level": "ERROR",
-            "filters": ["filter_book_name_errors"],
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": relative_to_abs_path("../log/sefaria_book_errors.log"),
-            "maxBytes": 1024 * 1024 * 5,  # 5 MB
-            "backupCount": 20,
-            "formatter": "verbose",
-        },
-        "null": {
-            "level": "INFO",
-            "class": "logging.NullHandler",
-        },
-        "mail_admins": {
-            "level": "ERROR",
-            "filters": ["require_debug_false"],
-            "class": "django.utils.log.AdminEmailHandler",
-        },
-        "request_handler": {
-            "level": "WARNING",
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": relative_to_abs_path("../log/django_request.log"),
-            "maxBytes": 1024 * 1024 * 5,  # 5 MB
-            "backupCount": 20,
-            "formatter": "standard",
-        },
-    },
-    "loggers": {
-        "": {"handlers": ["default", "book_name_errors"], "level": "INFO", "propagate": True},
-        "django": {
-            "handlers": ["null"],
-            "propagate": False,
-            "level": "INFO",
-        },
-        "django.request": {
-            "handlers": ["mail_admins", "request_handler"],
-            "level": "INFO",
-            "propagate": True,
-        },
-    },
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
 CACHES = {

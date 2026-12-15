@@ -3035,9 +3035,9 @@ body .ui-autocomplete.dictionary-toc-autocomplete,
   }
 }
 
-/* PDF-edition download block (2026-11-25) — placed by
-   static/otzar/pdf-link.js inside the book page's Download Text module,
-   under its Download button (fallback: the TOC tools row). The
+/* PDF-edition download block (2026-11-25) — rendered natively by
+   the PdfEdition component in static/js/NavSidebar.jsx inside the
+   book page's Download Text module, under its Download button. The
    button matches the theme's primary buttons (Continue Reading,
    Sign Up): cherry ground with page-coloured text in both schemes
    (the lifted dark cherry takes dark text, per the theme's own
@@ -3049,11 +3049,6 @@ body .ui-autocomplete.dictionary-toc-autocomplete,
   padding-top: 14px;
   border-top: 1px solid var(--rule, #cbbf9f);
 }
-.tocTools .otzarPdfBlock {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
 .otzarPdfLabel {
   font-size: 11px;
   font-weight: 700;
@@ -3061,9 +3056,6 @@ body .ui-autocomplete.dictionary-toc-autocomplete,
   text-transform: uppercase;
   color: var(--secondary, inherit);
   margin-bottom: 8px;
-}
-.tocTools .otzarPdfLabel {
-  display: none;
 }
 .otzarPdfLink {
   display: flex;
@@ -3090,11 +3082,6 @@ body .ui-autocomplete.dictionary-toc-autocomplete,
 .readerNavMenu .navSidebar a.otzarPdfLink {
   color: var(--page);
 }
-.tocTools .otzarPdfLink {
-  width: auto;
-  padding: 8px 12px;
-  font-size: 13px;
-}
 .otzarPdfBadge {
   border: 1.5px solid currentColor;
   border-radius: 4px;
@@ -3108,9 +3095,6 @@ body .ui-autocomplete.dictionary-toc-autocomplete,
   font-size: 12px;
   text-align: center;
   color: var(--secondary, inherit);
-}
-.tocTools .otzarPdfMeta {
-  display: none;
 }
 
 /* ================================================================
