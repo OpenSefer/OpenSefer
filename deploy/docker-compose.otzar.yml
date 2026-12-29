@@ -7,16 +7,18 @@
 # Library Assistant is out of this fork).
 #
 # Run from the repo root:
-#   cp deploy/local_settings.example.py sefaria/local_settings.py
+#   cp deploy/.env.example deploy/.env   # fill in secrets, chmod 600
+#   cp deploy/local_settings.example.py deploy/local_settings.py
 #   docker compose -f deploy/docker-compose.otzar.yml up
 #
-# Secrets come from the environment only (a host-side env file
-# passed with --env-file, or the shell). Required, no defaults:
+# Secrets come from the environment only. Compose reads
+# deploy/.env automatically (the project directory is deploy/);
+# the shell environment also works. Required, no defaults:
 #   SECRET_KEY, JWT_SIGNING_KEY, SEMANTIC_SEARCH_API_TOKEN,
 #   PGVECTOR_PASSWORD
-# The web service fails closed at boot when one is missing (see
-# deploy/local_settings.example.py). Never commit a real value;
-# .env* files are gitignored.
+# The stack fails closed when one is missing or empty (see
+# deploy/.env.example). Never commit a real value; deploy/.env
+# and deploy/local_settings.py are gitignored.
 #
 # Only web publishes a port, bound to localhost. db, cache,
 # elasticsearch, pgvector, and embedder stay on the compose
@@ -33,8 +35,10 @@ services:
     # STATIC_ROOT, with DEBUG=false. collectstatic runs on every
     # web start before workers bind. Clear old compressed variants
     # even on a restart that reuses the volume (RUNBOOK.md section 8).
-    # Recreate web and node after rebuilding the JS bundles
-    # (section 2.4) to re-collect them. Worker count is tunable
+    # Web waits for the node service to be healthy, which means
+    # the node image's bundles/stats are synced into place
+    # (section 2.4); after a JS change, rebuild the node image
+    # and recreate node and web to re-collect them. Worker count is tunable
     # per host with WEB_WORKERS; each worker loads the full
     # Django app, so raise it only with the RAM to match. The
     # 120s timeout covers slow reader/search renders; the
@@ -51,11 +55,18 @@ services:
     # start), and is fail-open: it logs loudly and exits 0 on any
     # failure, hence `;` not `&&` -- an index problem must degrade
     # query speed, not take the site down.
+    # deploy/init.py runs next and fails closed (`&&`): it verifies
+    # the JS bundles/stats exist, applies Django migrations, seeds
+    # the remote-config rows, and applies the pgvector schema
+    # (that step alone is fail-open; see the script). Only then
+    # does collectstatic run, so statics are never collected from
+    # a half-initialized stack.
     command:
       - sh
       - -c
       - >-
         python deploy/ensure_mongo_indices.py;
+        python deploy/init.py &&
         python manage.py collectstatic --noinput --clear &&
         exec gunicorn sefaria.wsgi:application
         --bind 0.0.0.0:8000
@@ -67,6 +78,15 @@ services:
         --error-logfile -
     volumes:
       - ..:/app
+      # Built JS bundles from the node image, synced by its
+      # entrypoint into this shared volume; read-only here so
+      # collectstatic collects exactly what node serves. The
+      # webpack stats Django's webpack-loader reads ride a
+      # second shared volume over node/ (web needs nothing else
+      # from that directory), keeping generated files out of
+      # the checkout.
+      - js-bundles:/app/static/bundles:ro
+      - js-stats:/app/node:ro
       # Keep STATIC_ROOT out of the checkout. Give each web container
       # its own volume so a clean collect cannot wipe another's files.
       - /app/static-collected
@@ -77,12 +97,20 @@ services:
     ports:
       - "127.0.0.1:8090:8000"
     depends_on:
-      - db
-      - cache
-      - node
-      - elasticsearch
-      - pgvector
-      - embedder
+      db:
+        condition: service_started
+      cache:
+        condition: service_started
+      # Healthy means bundles/stats are synced and SSR answers;
+      # collectstatic must not run before that.
+      node:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_started
+      pgvector:
+        condition: service_started
+      embedder:
+        condition: service_started
     environment:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: /app
@@ -101,17 +129,29 @@ services:
       OTZAR_PUBLIC_HOST: ${OTZAR_PUBLIC_HOST:-otzar.rabbihecht.com}
       OTZAR_PUBLIC_URL: ${OTZAR_PUBLIC_URL:-}
 
+  # SSR service. The image builds and ships the JS bundles
+  # (deploy/node/Dockerfile); no manual bundle pre-build. On
+  # start its entrypoint syncs bundles and webpack stats into
+  # the shared js-bundles/js-stats volumes, then serves.
   node:
-    image: "node:20-bookworm"
+    build:
+      context: ..
+      dockerfile: deploy/node/Dockerfile
     working_dir: /app
     volumes:
-      - ..:/app
-    command: ["node", "static/bundles/server/server-bundle.js"]
+      - js-bundles:/app/static/bundles
+      - js-stats:/app/node
     environment:
       NODEJS_PORT: "4040"
       REDIS_URL: redis://cache
     depends_on:
       - cache
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4040/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   db:
     image: "mongo:4.4"
@@ -150,7 +190,7 @@ services:
 
   # Semantic-search vector store. Schema is this fork's
   # semantic_search/sql/schema.sql (1024-dim bge-m3 vectors),
-  # applied out-of-band with psql (RUNBOOK.md section 5.1).
+  # applied by deploy/init.py on web start (RUNBOOK.md 5.1).
   # Credentials must match the web service's PGVECTOR_* values.
   pgvector:
     image: "pgvector/pgvector:pg16"
@@ -181,6 +221,8 @@ services:
       start_period: 120s
 
 volumes:
+  js-bundles:
+  js-stats:
   mongo-data:
   es-data:
   es-plugins:

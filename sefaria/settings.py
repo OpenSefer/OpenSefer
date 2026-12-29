@@ -349,13 +349,16 @@ SEARCH_INDEX_NAME_BOOK = "book"
 SEARCH_INDEX_NAME_CATEGORY = "category"
 
 # Grab environment specific settings from a file which
-# is left out of the repo.
+# is left out of the repo. The operator file lives at
+# deploy/local_settings.py; sefaria/local_settings.py is the
+# legacy location and still works as a fallback (the loader
+# warns when both exist and the deploy file wins).
 if os.getenv("CI_RUN"):
     from sefaria.local_settings_ci import *
 else:
-    if os.path.isfile(os.path.join(os.path.dirname(__file__), "local_settings.py")):
-        from sefaria.local_settings import *
-    else:
+    from sefaria.system.local_settings_loader import load_operator_settings
+
+    if load_operator_settings(os.path.dirname(os.path.dirname(__file__)), globals()) is None:
         from sefaria.local_settings_example import *
 if os.getenv("COOLIFY"):
     from sefaria.local_settings_coolify import *

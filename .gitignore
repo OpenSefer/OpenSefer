@@ -190,5 +190,8 @@ scripts/debug_cache/
 !*.example.env
 deploy/.env*
 !.env.example
+!deploy/.env.example
+# Operator settings file (deploy/local_settings.example.py is the template)
+/deploy/local_settings.py
 !deploy/es-plugins/*.zip
 !deploy/es-plugin-src/**/*.jar

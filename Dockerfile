@@ -7,8 +7,9 @@ WORKDIR /app
 # Copy the current directory contents into the container at /app
 COPY . /app
 
-# Install system dependencies (git needed for pip git+ packages, gcc for compiled deps)
-RUN apt-get update && apt-get install -y --no-install-recommends git gcc libc6-dev libpq-dev && apt-get clean
+# Install system dependencies (git needed for pip git+ packages, gcc for compiled deps,
+# postgresql-client for deploy/init.py applying the pgvector schema)
+RUN apt-get update && apt-get install -y --no-install-recommends git gcc libc6-dev libpq-dev postgresql-client && apt-get clean
 
 # Install any needed packages specified in requirements.txt
 RUN pip install --trusted-host pypi.python.org -r requirements.txt

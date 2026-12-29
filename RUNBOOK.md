@@ -7,10 +7,9 @@ rules (`SETTINGS.md`, `data/README.md`,
 record. This file is the live one.
 
 Status: Phases 1-7, 9-11 are in the fork (decisions D1/D2/D4,
-2026-12-10). The stack boots from a stock checkout plus operator
-env secrets; the staging live pass verified the sequence in
-section 2, including the fresh-host gaps it found (Mongo database
-creation, migrations, bundle build, index ordering).
+2026-12-10). The stack boots from a stock checkout plus an env
+file and an operator settings file: the node image builds the JS
+bundles, and web startup initializes the databases (section 2).
 
 ## 1. What this stack is
 
@@ -42,10 +41,15 @@ that is mid-phase.
 The committed file is a template only (decision D4):
 
 ```sh
-cp deploy/local_settings.example.py sefaria/local_settings.py
+cp deploy/local_settings.example.py deploy/local_settings.py
 ```
 
-`sefaria/local_settings.py` is gitignored. The operator derives
+`deploy/local_settings.py` is gitignored. Settings load it
+first; the legacy `sefaria/local_settings.py` location still
+works as a fallback, and when both exist the deploy file wins
+and startup warns. Existing installations move by copying the
+legacy file to `deploy/local_settings.py`, verifying boot, then
+deleting the legacy copy. The operator derives
 the real file from live settings; the template carries the
 OpenSefer blocks (public host,
 `SEARCH_URL` on the compose network, template `DIRS` prepend,
@@ -59,9 +63,11 @@ voices key (`sefaria/hosts.py` indexes it unguarded).
 
 #### Upgrading an existing installation
 
-Pulling the branch leaves the ignored `sefaria/local_settings.py`
-untouched. Back up that file privately alongside the revision it
-belongs to. Before starting the new web service, merge these changes
+Pulling the branch leaves the ignored operator file untouched
+(`deploy/local_settings.py`, or the legacy
+`sefaria/local_settings.py` on older installations). Back up
+that file privately alongside the revision it belongs to.
+Before starting the new web service, merge these changes
 from `deploy/local_settings.example.py` while keeping host-specific
 settings and secrets.
 
@@ -72,9 +78,10 @@ settings and secrets.
 - Remove the old `LOGGING` and `structlog.configure` overrides so
   the shared configuration scrubs request URLs. Put the site locale
   directory first in `LOCALE_PATHS`.
-- Rebuild the image with
-  `docker compose -f deploy/docker-compose.otzar.yml build web`
-  to install WhiteNoise. Rebuild the bundles and recreate node and web as described in section 2.4.
+- Rebuild the images with
+  `docker compose -f deploy/docker-compose.otzar.yml build web node`
+  to install WhiteNoise and the current JS bundles, then
+  recreate node and web as described in section 2.4.
 
 The site ships compiled catalogs. When editing translations, regenerate
 and commit the corresponding `django.mo` alongside `django.po`. For
@@ -91,12 +98,15 @@ docker compose -f deploy/docker-compose.otzar.yml up
 
 Service set: web, node, db, cache, elasticsearch, pgvector,
 embedder (with a `/health` healthcheck). Only web publishes a
-port (`127.0.0.1:8090:8000`). The checkout mounts at `/app`;
-book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
+port (`127.0.0.1:8090:8000`). The checkout mounts at `/app` in
+web; book data and PDFs mount read-only from `OTZAR_DATA_DIR` /
 `OTZAR_PDF_HOST_DIR` (defaults `../../otzar-data`,
-`../../otzar-pdfs`). There is no chatbot service or env file.
-The web command collects statics into a private volume
-before starting gunicorn, so the
+`../../otzar-pdfs`). There is no chatbot service. Secrets and
+host options come from `deploy/.env` (section 2.5), which
+Compose reads automatically.
+Web waits for node to be healthy (bundles synced, SSR
+answering), then initializes the databases, collects statics
+into a private volume, and starts gunicorn, so the
 stack serves pages and statics with `DEBUG=false` and no host
 web-server static configuration (section 8). Put a reverse
 proxy in front of the localhost port for public exposure; the
@@ -119,6 +129,16 @@ after a database restore, check that log line first. Run it
 manually any time with
 `docker compose -f deploy/docker-compose.otzar.yml exec web python deploy/ensure_mongo_indices.py`.
 
+Next, `deploy/init.py` runs and fails closed: it verifies the
+JS bundles and webpack stats are present, applies Django
+migrations, seeds the remote-config rows (section 3.1) without
+overwriting existing values, and applies the pgvector schema
+(section 5.1; that step alone is fail-open, logged with an
+`[init]` prefix, because a vector-store problem should degrade
+semantic search rather than take the site down). Only then does
+collectstatic run. A fresh host therefore needs no manual
+migration, row-creation, or schema step.
+
 Host prerequisite: Elasticsearch wants `vm.max_map_count`
 1048576, and this is not warning-only: below the minimum it
 refuses to start on the bootstrap check. Raise it on the host
@@ -128,44 +148,50 @@ host where the sysctl belongs to the outer host), set
 environment instead. On a fresh host run
 `deploy/install-es-plugins.sh` before first start (section 4.1).
 
-### 2.4 Build the JS bundles
+### 2.4 JS bundles (built into the node image)
 
-`node_modules` is not in the checkout and neither are built
-bundles, so the node SSR service and the pages have nothing to
-serve until the bundles are built. Build them in the node image
-(the checkout is the `/app` mount, so output lands in
-`static/bundles/` on the host):
+The node service image (`deploy/node/Dockerfile`) builds the
+production bundles at image-build time and ships them with the
+production `node_modules` and the webpack stats files. No
+manual bundle pre-build exists. On every node start, the
+entrypoint clean-syncs bundles into the shared `js-bundles`
+volume (web mounts it read-only for collectstatic) and stats
+into the shared `js-stats` volume over web's `node/`
+directory, where Django's webpack-loader reads them, then
+starts the SSR server. Generated bundles/stats never land in
+the checkout. The
+healthcheck answers on `/healthz` only after that sync, and
+web does not start collectstatic until node is healthy.
+
+After a JS change, rebuild the image and recreate both
+services so node syncs the new bundles and web re-collects
+them:
 
 ```sh
-docker compose -f deploy/docker-compose.otzar.yml run --rm node \
-  sh -c "npm ci && npm run build-prod"
-```
-
-Build before the first start and after any JS change. On first
-start, bring up the stack as in section 2.3. On a running stack,
-after a successful build, run
-
-```sh
+docker compose -f deploy/docker-compose.otzar.yml build node
 docker compose -f deploy/docker-compose.otzar.yml up -d --no-deps --force-recreate node web
 ```
 
-Changes to the bind mount alone do not trigger recreation. Node must
-reload the server bundle and web must collect the new client bundles
-and reload webpack metadata. Check both services' logs and verify a
-rendered page loads the new client bundle with HTTP 200.
-
-The production webpack build is memory-hungry; give
-the host several GB of free RAM (or swap) for the build,
-separate from the running stack's footprint.
+Check both services' logs and verify a rendered page loads the
+new client bundle with HTTP 200. The production webpack build
+is memory-hungry; give the host several GB of free RAM (or
+swap) for the image build, separate from the running stack's
+footprint.
 
 ### 2.5 Secrets — environment only
 
-Secrets never enter the repo. Required in the deployment
-environment, no defaults, fail closed at boot when missing:
-`SECRET_KEY`, `JWT_SIGNING_KEY`, `SEMANTIC_SEARCH_API_TOKEN`,
-`PGVECTOR_PASSWORD`. Pass them via a host-side env file
-(`docker compose --env-file ...`, mode 600, gitignored) or the
-shell. Never commit a real value.
+Secrets never enter the repo. Required, no defaults, fail
+closed when missing or empty: `SECRET_KEY`,
+`JWT_SIGNING_KEY`, `SEMANTIC_SEARCH_API_TOKEN`,
+`PGVECTOR_PASSWORD`. The committed `deploy/.env.example`
+documents every variable the Compose file interpolates;
+copy it to `deploy/.env`, generate each secret with
+`openssl rand -hex 32`, and `chmod 600 deploy/.env`. Compose
+reads `deploy/.env` automatically; the shell environment also
+works. `deploy/.env` is gitignored. Never commit a real value.
+Variables the Compose file does not interpolate do not take
+effect from `deploy/.env`; set those in
+`deploy/local_settings.py`.
 
 Known wart on the live host: `SECRET_KEY` and the JWT signing
 key were the example file's placeholder strings. Rotating them
@@ -174,32 +200,27 @@ not part of this runbook.
 
 ## 3. Fresh-database checklist
 
-Run these steps on any fresh host, in this order, before loading
-books. The rows live only in the database (runtime state). A
-fresh database has none of them.
+Web startup initializes a fresh database automatically
+(section 2.3): Mongo placeholder and indexes, Django
+migrations, remote-config rows, pgvector schema. This section
+records what startup does and the one standing manual step
+that remains (section 3.2), before loading books.
 
-### 3.0 Create the Mongo database and run migrations
+### 3.0 Mongo database and Django migrations (automatic)
 
 Mongo does not create the application database by itself, and
-the app expects `sefaria` to exist. Create it explicitly (the
-placeholder collection makes the database durable):
+the app expects `sefaria` to exist. Web startup handles it:
+`deploy/ensure_mongo_indices.py` creates the durable
+placeholder collection and builds all defined Mongo indexes,
+then `deploy/init.py` applies the Django migrations (auth,
+sessions, remote config, and the other ORM-backed apps).
+Both steps are idempotent and run on every web start; no
+manual step exists. For setups that start Mongo alone, create
+the placeholder by hand:
 
 ```sh
 docker compose -f deploy/docker-compose.otzar.yml exec db \
   mongo --quiet --eval 'db.getSiblingDB("sefaria").createCollection("_init")'
-```
-
-(The web startup step `deploy/ensure_mongo_indices.py` also does
-this placeholder creation and then builds all defined Mongo
-indexes, so on a stack brought up through compose this manual step
-is belt-and-braces; keep it for setups that start Mongo alone.)
-
-Then apply the Django migrations (auth, sessions, remote config,
-and the other ORM-backed apps):
-
-```sh
-docker compose -f deploy/docker-compose.otzar.yml exec web \
-  python manage.py migrate --noinput
 ```
 
 Expected ordering symptom: search endpoints return 500 until the
@@ -208,9 +229,11 @@ normal state between first boot and the first reindex, not a
 boot failure. The home and reader pages serve before search
 does.
 
-### 3.1 Remote-config rows
+### 3.1 Remote-config rows (seeded at startup)
 
-Create exactly two rows (Django admin or shell on the live DB):
+`deploy/init.py` seeds exactly two rows on web start with
+get-or-create semantics; existing rows, including
+operator-changed values, are never overwritten:
 
 | Key | `raw_value` | Type |
 |---|---|---|
@@ -305,11 +328,15 @@ the script only starts the elasticsearch service.
 
 ## 5. pgvector schema step and embed pass
 
-### 5.1 Schema
+### 5.1 Schema (applied at startup)
 
-From the checkout root, initialize the vector database for the local BGE-M3
-embedder. Its vectors have 1024 dimensions. The same schema defaults to 1536
-for deployments that use Gemini. Reapplying it checks the stored dimensions.
+Web startup applies `semantic_search/sql/schema.sql` to the
+vector database with `otzar_local=on`, for the local BGE-M3
+embedder's 1024-dimension vectors. The same schema defaults
+to 1536 for deployments that use Gemini. The step is
+idempotent and fail-open (section 2.3); check the web log for
+`[init] pgvector schema applied` after a fresh start. To
+apply it by hand, from the checkout root:
 
 ```sh
 docker compose -f deploy/docker-compose.otzar.yml exec -T pgvector \
@@ -506,7 +533,10 @@ How statics flow:
    and CSS references absolute `/static/` paths.
 2. For CSS or image changes, run
    `docker compose -f deploy/docker-compose.otzar.yml restart web`.
-   For JS changes, follow section 2.4. A clean collection removes
+   For JS changes, rebuild the node image and recreate node
+   and web (section 2.4); startup fails closed if the bundles
+   or webpack stats are missing, rather than serving pages
+   that reference absent assets. A clean collection removes
    stale compressed variants and deleted assets before Gunicorn
    starts. Expect a brief interruption on a single web instance.
 3. Caching: files whose names carry a content hash (the
@@ -538,8 +568,8 @@ temporarily.
 
 Restore the old operator file only with its matching code revision.
 It imports the deleted theme middleware. For a full rollback, restore
-the matching checkout and settings together, rebuild the image and
-bundles, and recreate node and web as in section 2.4.
+the matching checkout and settings together, rebuild the images,
+and recreate node and web as in section 2.4.
 
 ### Calendar modules
 
