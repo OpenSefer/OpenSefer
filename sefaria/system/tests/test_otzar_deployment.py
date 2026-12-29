@@ -80,8 +80,12 @@ def test_gitignore_tracks_env_example_but_not_operator_files():
     assert "/deploy/local_settings.py" in gitignore
     if shutil.which("git"):
         def ignored(path):
+            # safe.directory: the checkout may be owned by another
+            # user inside the web container.
             return subprocess.run(
-                ["git", "check-ignore", "-q", path], cwd=ROOT, check=False
+                ["git", "-c", f"safe.directory={ROOT}", "check-ignore", "-q", path],
+                cwd=ROOT,
+                check=False,
             ).returncode == 0
 
         assert not ignored("deploy/.env.example")
