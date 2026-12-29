@@ -80,8 +80,13 @@ services:
       - ..:/app
       # Built JS bundles from the node image, synced by its
       # entrypoint into this shared volume; read-only here so
-      # collectstatic collects exactly what node serves.
+      # collectstatic collects exactly what node serves. The
+      # webpack stats Django's webpack-loader reads ride a
+      # second shared volume over node/ (web needs nothing else
+      # from that directory), keeping generated files out of
+      # the checkout.
       - js-bundles:/app/static/bundles:ro
+      - js-stats:/app/node:ro
       # Keep STATIC_ROOT out of the checkout. Give each web container
       # its own volume so a clean collect cannot wipe another's files.
       - /app/static-collected
@@ -126,9 +131,8 @@ services:
 
   # SSR service. The image builds and ships the JS bundles
   # (deploy/node/Dockerfile); no manual bundle pre-build. On
-  # start its entrypoint syncs bundles into the shared js-bundles
-  # volume and webpack stats into the checkout's node/ directory
-  # (where Django's webpack-loader reads them), then serves.
+  # start its entrypoint syncs bundles and webpack stats into
+  # the shared js-bundles/js-stats volumes, then serves.
   node:
     build:
       context: ..
@@ -136,7 +140,7 @@ services:
     working_dir: /app
     volumes:
       - js-bundles:/app/static/bundles
-      - ../node:/app/node
+      - js-stats:/app/node
     environment:
       NODEJS_PORT: "4040"
       REDIS_URL: redis://cache
@@ -218,6 +222,7 @@ services:
 
 volumes:
   js-bundles:
+  js-stats:
   mongo-data:
   es-data:
   es-plugins:

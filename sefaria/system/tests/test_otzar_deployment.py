@@ -98,6 +98,8 @@ def test_node_service_builds_bundles_and_web_waits_for_it():
     assert WEB["depends_on"]["node"]["condition"] == "service_healthy"
     assert any(v.startswith("js-bundles:") for v in node["volumes"])
     assert any(v.startswith("js-bundles:") and v.endswith(":ro") for v in WEB["volumes"])
+    assert any(v.startswith("js-stats:") for v in node["volumes"])
+    assert any(v.startswith("js-stats:") and v.endswith(":ro") for v in WEB["volumes"])
     dockerfile = (ROOT / "deploy/node/Dockerfile").read_text(encoding="utf-8")
     assert "npm run build-prod" in dockerfile
     assert "node_modules" in dockerfile

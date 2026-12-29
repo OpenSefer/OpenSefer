@@ -156,8 +156,10 @@ production `node_modules` and the webpack stats files. No
 manual bundle pre-build exists. On every node start, the
 entrypoint clean-syncs bundles into the shared `js-bundles`
 volume (web mounts it read-only for collectstatic) and stats
-into the checkout's `node/` directory, where Django's
-webpack-loader reads them, then starts the SSR server. The
+into the shared `js-stats` volume over web's `node/`
+directory, where Django's webpack-loader reads them, then
+starts the SSR server. Generated bundles/stats never land in
+the checkout. The
 healthcheck answers on `/healthz` only after that sync, and
 web does not start collectstatic until node is healthy.
 
