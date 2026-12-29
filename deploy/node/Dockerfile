@@ -13,13 +13,13 @@
 FROM node:20-bookworm AS builder
 WORKDIR /app
 
-# Dependencies first for layer caching. patch-package (postinstall)
-# needs patches/ present; husky's prepare hook needs a git checkout
-# the image does not have, so scripts are skipped and patch-package
-# is run explicitly.
+# Dependencies first for layer caching. Scripts are skipped:
+# husky's prepare hook needs a git checkout the image does not
+# have, and patch-package (postinstall) currently has no patches
+# to apply. If a patches/ directory is ever added, copy it here
+# and run `npx patch-package` after npm ci.
 COPY package.json package-lock.json ./
-COPY patches ./patches
-RUN npm ci --ignore-scripts && npx patch-package
+RUN npm ci --ignore-scripts
 
 COPY . .
 RUN npm run build-prod && npm prune --omit=dev --ignore-scripts
