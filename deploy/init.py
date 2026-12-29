@@ -52,9 +52,7 @@ REMOTE_CONFIG_ROWS = (
     ("feature.chatbot.anonymous_free_answers", "2", "int"),
 )
 
-REQUIRED_BUNDLES = (
-    "static/bundles/server/server-bundle.js",
-)
+REQUIRED_BUNDLES = ("static/bundles/server/server-bundle.js",)
 REQUIRED_STATS = (
     "node/webpack-stats.client.json",
     "node/webpack-stats.sefaria.json",
@@ -132,13 +130,20 @@ def apply_pgvector_schema():
     result = subprocess.run(
         [
             "psql",
-            "-h", host,
-            "-p", str(port),
-            "-U", db["USER"],
-            "-d", db["NAME"],
-            "-v", "ON_ERROR_STOP=1",
-            "-v", "otzar_local=on",
-            "-f", str(REPO_ROOT / "semantic_search/sql/schema.sql"),
+            "-h",
+            host,
+            "-p",
+            str(port),
+            "-U",
+            db["USER"],
+            "-d",
+            db["NAME"],
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-v",
+            "otzar_local=on",
+            "-f",
+            str(REPO_ROOT / "semantic_search/sql/schema.sql"),
         ],
         env=env,
         capture_output=True,
