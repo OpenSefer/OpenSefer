@@ -9,3 +9,8 @@
 **/*.env
 **/local_settings.py
 **/db.sqlite3*
+# Host-built JS artifacts: images build their own; stale copies in
+# the build context must not shadow or bloat them.
+/static/bundles
+/node/webpack-stats*.json
+/static-collected

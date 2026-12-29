@@ -1,10 +1,15 @@
 # OpenSefer operator settings TEMPLATE (PNSFR-9, decision D4).
 #
-# This file is committed as a template only. It is never imported
-# from deploy/. To use it, copy it to sefaria/local_settings.py
-# (gitignored) and supply every secret through the environment:
+# This file is committed as a template only. To use it, copy it
+# to deploy/local_settings.py (gitignored) and supply every
+# secret through the environment (deploy/.env, see
+# deploy/.env.example):
 #
-#     cp deploy/local_settings.example.py sefaria/local_settings.py
+#     cp deploy/local_settings.example.py deploy/local_settings.py
+#
+# sefaria/settings.py loads deploy/local_settings.py first and
+# falls back to the legacy sefaria/local_settings.py location;
+# when both exist the deploy file wins and startup warns.
 #
 # Rules this template follows:
 #   * OpenSefer blocks and environment variable names only. No
@@ -38,9 +43,10 @@ from pathlib import Path
 
 from sefaria import settings as _sefaria_settings
 
-# sefaria/settings.py imports this file as sefaria.local_settings,
-# so __file__ sits in sefaria/ and its parent is the repo root
-# (/app in the compose stack).
+# The loader registers this file as sefaria.local_settings.
+# __file__ sits in deploy/ (or sefaria/ for the legacy location);
+# either way its parent is the repo root (/app in the compose
+# stack).
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
